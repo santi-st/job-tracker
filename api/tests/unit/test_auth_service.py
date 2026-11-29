@@ -4,6 +4,7 @@ import pytest
 
 from app.core.security import TokenConfig, create_access_token, decode_access_token, hash_password
 from app.models.user import User
+from app.repositories.exceptions import DuplicateEntryError
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import UserCreate
 from app.services.auth_service import AuthService
@@ -49,6 +50,14 @@ async def test_register_never_stores_the_plain_password(service, users):
 
 async def test_register_rejects_an_already_registered_email(service, users):
     users.get_by_email.return_value = await make_user()
+
+    with pytest.raises(EmailAlreadyRegisteredError):
+        await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))
+
+
+async def test_register_rejects_an_email_registered_concurrently(service, users):
+    # The check found nothing, but another request inserted the email before this one.
+    users.create.side_effect = DuplicateEntryError("email")
 
     with pytest.raises(EmailAlreadyRegisteredError):
         await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))

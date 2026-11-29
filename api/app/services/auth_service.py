@@ -7,6 +7,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User
+from app.repositories.exceptions import DuplicateEntryError
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import UserCreate
 from app.services.exceptions import (
@@ -28,13 +29,19 @@ class AuthService:
 
     async def register(self, data: UserCreate) -> User:
         email = normalize_email(data.email)
+        # Fast path: catches almost every duplicate before paying for the password hash.
         if await self._users.get_by_email(email) is not None:
             raise EmailAlreadyRegisteredError()
-        return await self._users.create(
-            email=email,
-            hashed_password=await hash_password(data.password),
-            full_name=data.full_name,
-        )
+        try:
+            return await self._users.create(
+                email=email,
+                hashed_password=await hash_password(data.password),
+                full_name=data.full_name,
+            )
+        except DuplicateEntryError as exc:
+            # Race: another request registered the same email between the check above
+            # and the INSERT. The unique index is the real guarantee; the check is an optimization.
+            raise EmailAlreadyRegisteredError() from exc
 
     async def authenticate(self, email: str, password: str) -> str:
         """Validates credentials and returns an access token."""
