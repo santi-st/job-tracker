@@ -7,7 +7,7 @@ from app.models.job_application import ApplicationStatus, JobApplication
 
 
 class JobApplicationRepository:
-    """Acceso a Procesos. Toda lectura está acotada al Dueño."""
+    """Access to Job Applications. Every read is scoped to the Owner."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session

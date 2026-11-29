@@ -4,7 +4,7 @@ import { createNotificationService, renderMessage } from '../../src/services/not
 import { makeEvent } from '../fixtures.ts';
 
 function makeService() {
-  // Mock del logger: solo nos importa `info`, el resto del Logger no se usa.
+  // Logger mock: we only care about `info`, the rest of the Logger isn't used.
   const logger = { info: vi.fn() } as unknown as Logger;
   const service = createNotificationService({
     logger,
@@ -18,8 +18,8 @@ describe('renderMessage', () => {
   it('mentions company and position for application.created', () => {
     const message = renderMessage(makeEvent());
 
-    expect(message.subject).toBe('Nuevo proceso: Acme');
-    expect(message.body).toContain('Backend Engineer en Acme');
+    expect(message.subject).toBe('New job application: Acme');
+    expect(message.body).toContain('Backend Engineer at Acme');
   });
 });
 

@@ -1,7 +1,7 @@
-"""Cableado de dependencias: acá se arma cada service con sus colaboradores.
+"""Dependency wiring: this is where each service is built with its collaborators.
 
-Es el único lugar que conoce las implementaciones concretas (repositories,
-cliente del notifier); routers y services reciben lo que necesitan ya armado.
+It's the only place that knows the concrete implementations (repositories,
+notifier client); routers and services receive what they need already built.
 """
 
 from typing import Annotated
@@ -25,7 +25,7 @@ from app.services.ports import EventPublisher
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
-# tokenUrl le indica a Swagger dónde está el login para el botón "Authorize".
+# tokenUrl tells Swagger where the login is, for the "Authorize" button.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 

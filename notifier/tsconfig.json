@@ -1,14 +1,14 @@
 {
-  // TypeScript se usa solo para CHEQUEAR tipos (`npm run typecheck`).
-  // Node 24 ejecuta los .ts directamente borrando las anotaciones de tipo
-  // ("type stripping"), sin compilar. Por eso:
-  //  - noEmit: tsc no genera JS.
-  //  - erasableSyntaxOnly: prohíbe sintaxis que no se puede simplemente borrar
-  //    (enum, namespace, parameter properties), porque Node no sabría ejecutarla.
-  //  - allowImportingTsExtensions: los imports llevan ".ts", porque Node resuelve
-  //    el archivo tal cual existe en disco.
-  //  - verbatimModuleSyntax: obliga a usar `import type` para tipos, así queda
-  //    claro qué import se borra y cuál existe en runtime.
+  // TypeScript is used only to CHECK types (`npm run typecheck`).
+  // Node 24 runs .ts files directly by stripping the type annotations
+  // ("type stripping"), without compiling. Hence:
+  //  - noEmit: tsc doesn't emit JS.
+  //  - erasableSyntaxOnly: forbids syntax that can't simply be erased
+  //    (enum, namespace, parameter properties), because Node couldn't run it.
+  //  - allowImportingTsExtensions: imports include ".ts", because Node resolves
+  //    the file exactly as it exists on disk.
+  //  - verbatimModuleSyntax: forces `import type` for types, so it's clear
+  //    which imports get erased and which exist at runtime.
   "compilerOptions": {
     "target": "es2024",
     "module": "nodenext",

@@ -1,9 +1,9 @@
-"""Errores de negocio. Los services los levantan sin saber de HTTP; el mapeo a
-códigos de estado vive en app/core/errors.py."""
+"""Business errors. Services raise them without knowing about HTTP; the mapping to
+status codes lives in app/core/errors.py."""
 
 
 class DomainError(Exception):
-    """Base de todos los errores de negocio."""
+    """Base of every business error."""
 
 
 class EmailAlreadyRegisteredError(DomainError):
@@ -22,7 +22,7 @@ class NotAuthenticatedError(DomainError):
 
 
 class JobApplicationNotFoundError(DomainError):
-    # También se levanta cuando el Proceso existe pero es de otro Usuario:
-    # para él, ese Proceso no existe (404 en vez de 403, no se filtra su existencia).
+    # Also raised when the Job Application exists but belongs to another User:
+    # for them, it doesn't exist (404 instead of 403, so its existence isn't leaked).
     def __init__(self, application_id: int) -> None:
         super().__init__(f"Job application {application_id} not found")

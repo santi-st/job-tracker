@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Configuración leída de variables de entorno (las inyecta compose desde `.env`)."""
+    """Settings read from environment variables (compose injects them from `.env`)."""
 
     model_config = SettingsConfigDict(extra="ignore")
 
@@ -22,6 +22,6 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    # Cacheada: se lee el entorno una sola vez. Como dependencia de FastAPI se
-    # puede pisar en tests con `app.dependency_overrides`.
+    # Cached: the environment is read only once. As a FastAPI dependency it
+    # can be overridden in tests with `app.dependency_overrides`.
     return Settings()

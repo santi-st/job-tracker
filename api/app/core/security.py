@@ -1,4 +1,4 @@
-"""Primitivas criptográficas: hash de passwords y JWT. Sin conocimiento del dominio."""
+"""Cryptographic primitives: password hashing and JWT. No domain knowledge."""
 
 import asyncio
 from dataclasses import dataclass
@@ -11,7 +11,7 @@ _password_hash = PasswordHash.recommended()  # argon2id
 
 
 class InvalidTokenError(Exception):
-    """El token no se pudo validar: firma inválida, expirado o mal formado."""
+    """The token couldn't be validated: invalid signature, expired or malformed."""
 
 
 @dataclass(frozen=True)
@@ -21,9 +21,9 @@ class TokenConfig:
     expire_minutes: int
 
 
-# Argon2 es CPU-bound a propósito (~decenas de ms). Si lo corriéramos directo
-# dentro de un `async def`, bloquearía el event loop y frenaría todos los demás
-# requests mientras tanto (ver ADR 0002). `to_thread` lo manda a un thread aparte.
+# Argon2 is CPU-bound on purpose (~tens of ms). If we ran it directly inside an
+# `async def`, it would block the event loop and stall every other request in the
+# meantime (see ADR 0002). `to_thread` sends it to a separate thread.
 async def hash_password(password: str) -> str:
     return await asyncio.to_thread(_password_hash.hash, password)
 
@@ -43,7 +43,7 @@ def create_access_token(subject: str, config: TokenConfig, now: datetime | None 
 
 
 def decode_access_token(token: str, config: TokenConfig) -> str:
-    """Devuelve el `sub` del token, o levanta InvalidTokenError."""
+    """Returns the token's `sub`, or raises InvalidTokenError."""
     try:
         payload = jwt.decode(token, config.secret, algorithms=[config.algorithm])
     except jwt.PyJWTError as exc:

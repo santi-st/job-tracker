@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // index.ts solo arranca el servidor; su lógica está en app.ts (testeado).
+      // index.ts only starts the server; its logic lives in app.ts (tested).
       exclude: ['src/index.ts'],
       reporter: ['text', 'json-summary'],
     },

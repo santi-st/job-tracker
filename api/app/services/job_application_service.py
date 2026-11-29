@@ -25,7 +25,7 @@ def build_application_created_event(
 
 
 class JobApplicationService:
-    """Casos de uso de Procesos. Siempre operan en nombre de un Dueño."""
+    """Job Application use cases. They always act on behalf of an Owner."""
 
     def __init__(self, applications: JobApplicationRepository, publisher: EventPublisher) -> None:
         self._applications = applications
@@ -33,7 +33,7 @@ class JobApplicationService:
 
     async def create(self, owner: User, data: JobApplicationCreate) -> JobApplication:
         application = await self._applications.create(owner_id=owner.id, **data.model_dump())
-        # Se publica después de persistir: no se avisa de algo que no quedó guardado.
+        # Published after persisting: we don't announce something that wasn't saved.
         self._publisher.publish(build_application_created_event(application, owner))
         return application
 
@@ -54,7 +54,7 @@ class JobApplicationService:
         self, owner: User, application_id: int, data: JobApplicationUpdate
     ) -> JobApplication:
         application = await self.get(owner, application_id)
-        # exclude_unset: solo los campos que vinieron en el body (semántica PATCH).
+        # exclude_unset: only the fields present in the body (PATCH semantics).
         return await self._applications.update(application, data.model_dump(exclude_unset=True))
 
     async def delete(self, owner: User, application_id: int) -> None:

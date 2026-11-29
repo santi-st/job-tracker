@@ -1,135 +1,140 @@
 # CLAUDE.md
 
-## Qué es este proyecto
+## What this project is
 
-Proyecto de aprendizaje y práctica, en desarrollo continuo (no es un hack de un fin de semana). Nace como preparación para procesos de búsqueda laboral que piden **FastAPI** y/o **Node.js** en el backend (por ejemplo Muttdata — puesto Python Fullstack Engineer Senior, pide Node.js y/o Python con FastAPI o similar), pero el objetivo va más allá de una entrevista puntual: es ganar soltura real en ambos stacks, con Docker como base de todo el entorno.
+A learning and practice project, under continuous development (not a weekend hack). It started as preparation for job searches that ask for **FastAPI** and/or **Node.js** on the backend (for example Muttdata — Senior Python Fullstack Engineer role, asking for Node.js and/or Python with FastAPI or similar), but the goal goes beyond a single interview: it's about gaining real fluency in both stacks, with Docker as the foundation of the whole environment.
 
-Mi experiencia real es Python/Django/DRF (fuerte). **FastAPI y Node.js son los dos puntos a reforzar**, así que el proyecto toca ambos a propósito.
+My real experience is Python/Django/DRF (strong). **FastAPI and Node.js are the two areas to strengthen**, so the project touches both on purpose.
 
-No es para producción ni portfolio pulido en el sentido de "impresionar a simple vista" — es para tener ejemplos concretos y propios que pueda explicar con solidez, y para que el código en sí sea honesto sobre lo que entiendo y lo que estoy aprendiendo.
+It's not for production, nor a polished portfolio in the sense of "impressing at a glance" — it's for having concrete examples of my own that I can explain solidly, and for the code itself to be honest about what I understand and what I'm still learning.
 
-## Sobre mí (contexto para vos, Claude)
+## About me (context for you, Claude)
 
-- Santiago Miró, Senior Full Stack Developer, Buenos Aires, Argentina. 6+ años como desarrollador.
-- Stack fuerte: Python, Django, DRF, React, Next.js, TypeScript, PostgreSQL, GraphQL, Docker, GCP/GKE, Celery/Redis/RQ, TDD.
-- **FastAPI**: lo usé en casos puntuales, no es mi herramienta principal. Conozco los conceptos (Pydantic, async, inyección de dependencias con `Depends`) pero quiero practicarlo de verdad, no solo repetir la teoría.
-- **Node.js**: sin experiencia profesional. Partimos de cero acá — explicame los conceptos a medida que aparecen (event loop, callbacks/promises/async-await, cómo se estructura un proyecto Express, `package.json`, etc.) como si fuera la primera vez que toco el lenguaje. No asumas que ya sé cosas básicas del ecosistema JS/Node del lado del servidor (sí sé JS/TS del lado del cliente, por React).
-- **Docker**: ya lo uso (GKE, Argo CD), así que ahí no hace falta explicarme lo básico — pero si algo es específico de cómo dockerizar un proyecto Node o un entorno multi-servicio, sí es bienvenido el detalle.
-- Tengo tiempo para dedicarle en serio a esto, no es una carrera contra el reloj. Priorizá profundidad y que entienda bien lo que escribo, por sobre velocidad.
+- Santiago Miró, Senior Full Stack Developer, Buenos Aires, Argentina. 6+ years as a developer.
+- Strong stack: Python, Django, DRF, React, Next.js, TypeScript, PostgreSQL, GraphQL, Docker, GCP/GKE, Celery/Redis/RQ, TDD.
+- **FastAPI**: I've used it in specific cases, it's not my main tool. I know the concepts (Pydantic, async, dependency injection with `Depends`) but I want to really practice it, not just repeat the theory.
+- **Node.js**: no professional experience. We start from scratch here — explain the concepts as they come up (event loop, callbacks/promises/async-await, how an Express project is structured, `package.json`, etc.) as if it were my first time with the language. Don't assume I know the basics of the server-side JS/Node ecosystem (I do know client-side JS/TS, from React).
+- **Docker**: I already use it (GKE, Argo CD), so no need to explain the basics — but if something is specific to dockerizing a Node project or a multi-service environment, the detail is welcome.
+- I have time to dedicate to this seriously, it's not a race against the clock. Prioritize depth and me understanding what I write over speed.
 
-## Cómo está armado
+## Language
 
-Dos servicios, separados a propósito para practicar los dos stacks, todo corriendo bajo **Docker** (Docker es obligatorio para este proyecto, no opcional: el entorno completo se levanta con Docker Compose, incluyendo la base de datos).
+- Code, comments, docs (READMEs, `CONTEXT.md`, ADRs), skills and user-facing strings are in **English**.
+- Talk to me in **Spanish** (Rioplatense) in the chat.
 
-Excusa funcional: un **tracker de búsqueda laboral** (dogfooding — lo uso mientras busco trabajo).
+## How it's built
+
+Two services, separated on purpose to practice both stacks, all running under **Docker** (Docker is mandatory for this project, not optional: the whole environment comes up with Docker Compose, including the database).
+
+Functional excuse: a **job search tracker** (dogfooding — I use it while I'm looking for work).
 
 ### 1. `api/` — FastAPI (Python)
 
-API principal de la aplicación.
+The application's main API.
 
-- **FastAPI** + **Pydantic** para modelos y validación.
-- **PostgreSQL** como base de datos (SQLAlchemy + Alembic para migraciones), corriendo como contenedor propio en el compose.
-- **JWT** para autenticación (login, endpoints protegidos, expiración y manejo de permisos básico).
-- Entidades mínimas: `Usuario`, `Proceso` (empresa, puesto, estado, fecha de entrevista), `Nota` (notas de cada conversación con un recruiter).
-- Una **tarea en segundo plano**: al crear o actualizar un `Proceso` con fecha de entrevista próxima, disparar un recordatorio. Sirve para practicar la diferencia entre `BackgroundTasks` de FastAPI (tareas cortas post-respuesta) y cuándo haría falta algo más robusto (cola tipo Celery/RQ, que ya conozco de Django).
-- Tests (pytest) y README de cómo levantarlo.
-- Documentación automática de OpenAPI.
+- **FastAPI** + **Pydantic** for models and validation.
+- **PostgreSQL** as the database (SQLAlchemy + Alembic for migrations), running as its own container in compose.
+- **JWT** for authentication (login, protected endpoints, expiration and basic permission handling).
+- Minimal entities: `User`, `JobApplication` (company, position, status, interview date), `Note` (notes from each conversation with a recruiter).
+- One **background task**: when creating or updating a `JobApplication` with an upcoming interview date, trigger a reminder. It's for practicing the difference between FastAPI's `BackgroundTasks` (short post-response tasks) and when something more robust would be needed (a Celery/RQ-style queue, which I already know from Django).
+- Tests (pytest) and a README on how to run it.
+- Automatic OpenAPI documentation.
 
 ### 2. `notifier/` — Node.js + Express (TypeScript)
 
-Microservicio separado, **zona de aprendizaje principal**.
+A separate microservice, the **main learning zone**.
 
-- Recibe un evento HTTP desde la API de FastAPI (por ejemplo `POST /notify`) y lo "envía" (alcanza con loguearlo o escribirlo a un archivo — no hace falta un proveedor de mail real, al menos en una primera etapa).
-- Sirve para tocar con ejemplos reales en el código: event loop, `async/await`, cómo se arma un servidor Express, variables de entorno, estructura típica de un proyecto Node.
-- Expandible más adelante: endpoint para listar notificaciones, persistencia propia, etc.
+- Receives an HTTP event from the FastAPI API (for example `POST /notify`) and "sends" it (logging it or writing it to a file is enough — no real email provider needed, at least at first).
+- It's for touching, with real examples in the code: the event loop, `async/await`, how an Express server is built, environment variables, the typical structure of a Node project.
+- Expandable later: an endpoint to list notifications, its own persistence, etc.
 
-### Comunicación entre servicios
+### Communication between services
 
-La API de FastAPI le pega un request al servicio de Node cuando pasa algo relevante. Es un buen ejemplo real para pensar y explicar cuándo una llamada directa alcanza y cuándo haría falta una cola de mensajes (Redis, RabbitMQ) — ir agregando esa discusión a medida que el proyecto crece, no hace falta resolverla de entrada.
+The FastAPI API sends a request to the Node service when something relevant happens. It's a good real example for thinking about and explaining when a direct call is enough and when a message queue (Redis, RabbitMQ) would be needed — keep adding to that discussion as the project grows, no need to settle it up front.
 
 ### Docker
 
-- Todo el entorno (API, notifier, Postgres, y lo que se sume) se levanta con **un solo `docker compose up`**.
-- Cada servicio tiene su propio `Dockerfile`.
-- Variables de entorno por `.env` / `.env.example`, nunca hardcodeadas.
-- A medida que el proyecto crece, mantené el compose como la forma estándar de correr y probar todo — no una alternativa a `venv`/`npm install` sueltos, sino el camino principal.
+- The whole environment (API, notifier, Postgres, and whatever gets added) comes up with **a single `docker compose up`**.
+- Each service has its own `Dockerfile`.
+- Environment variables via `.env` / `.env.example`, never hardcoded.
+- As the project grows, keep compose as the standard way to run and test everything — not an alternative to standalone `venv`/`npm install`, but the main path.
 
-## Arquitectura y estándares de calidad
+## Architecture and quality standards
 
-Esto es tan parte del aprendizaje como FastAPI o Node en sí: quiero salir de este proyecto sabiendo estructurar un backend en capas, no solo "que funcione". Nada de lógica de negocio metida en los endpoints ni modelos que hacen de todo.
+This is as much a part of the learning as FastAPI or Node themselves: I want to come out of this project knowing how to structure a layered backend, not just "make it work". No business logic stuffed into endpoints, and no models that do everything.
 
-### Estructura en capas — `api/` (FastAPI)
+### Layered structure — `api/` (FastAPI)
 
-Separación estricta de responsabilidades, inspirada en arquitectura limpia/hexagonal pero sin sobre-ingeniería:
+Strict separation of responsibilities, inspired by clean/hexagonal architecture but without over-engineering:
 
 ```
 api/app/
-  routers/      # HTTP puro: recibe el request, valida con el schema, llama al service, devuelve la respuesta. Nada de lógica acá.
-  schemas/      # Pydantic: contratos de entrada/salida (nunca exponer el modelo de SQLAlchemy directo)
-  services/     # Lógica de negocio. No conoce HTTP ni SQL directamente.
-  repositories/ # Acceso a datos (SQLAlchemy). El service no arma queries, se las pide al repository.
-  integrations/ # Adaptadores a sistemas externos (cliente HTTP del notifier). Implementan los puertos de services/ports.py.
-  models/       # Modelos de SQLAlchemy (persistencia)
-  core/         # Config, seguridad (JWT), dependencias compartidas
+  routers/      # Pure HTTP: receives the request, validates with the schema, calls the service, returns the response. No logic here.
+  schemas/      # Pydantic: input/output contracts (never expose the SQLAlchemy model directly)
+  services/     # Business logic. Doesn't know about HTTP or SQL directly.
+  repositories/ # Data access (SQLAlchemy). The service doesn't build queries, it asks the repository for them.
+  integrations/ # Adapters to external systems (the notifier HTTP client). They implement the ports in services/ports.py.
+  models/       # SQLAlchemy models (persistence)
+  core/         # Config, security (JWT), shared dependencies
   main.py
 ```
 
-Regla simple para decidir dónde va cada cosa: si es "¿qué pasó en el HTTP?" → router. Si es "¿qué significa esto para el negocio?" → service. Si es "¿cómo lo guardo/consulto?" → repository.
+A simple rule to decide where each thing goes: if it's "what happened in the HTTP?" → router. If it's "what does this mean for the business?" → service. If it's "how do I store/query it?" → repository.
 
-### Estructura en capas — `notifier/` (Node/Express)
+### Layered structure — `notifier/` (Node/Express)
 
-El mismo principio, aplicado a Node:
+The same principle, applied to Node:
 
 ```
 notifier/src/
-  routes/       # Define los endpoints y delega al controller
-  controllers/  # Lee el request, llama al service, arma la respuesta
-  services/     # Lógica de negocio (acá vive el "qué hacer con la notificación")
-  middlewares/  # Validación, manejo de errores, logging
-  schemas/      # Contratos zod (espejo de los schemas de Eventos de la API)
+  routes/       # Defines the endpoints and delegates to the controller
+  controllers/  # Reads the request, calls the service, builds the response
+  services/     # Business logic (this is where "what to do with the notification" lives)
+  middlewares/  # Validation, error handling, logging
+  schemas/      # zod contracts (mirror of the API's Event schemas)
   config/
-  app.ts        # Arma la app de Express (testeable sin abrir puerto)
-  index.ts      # Solo arranque
+  app.ts        # Builds the Express app (testable without opening a port)
+  index.ts      # Startup only
 ```
 
-Nada de un único `index.ts` con todo adentro — ese es justo el espagueti que quiero evitar, y es un error típico de alguien nuevo en Node (yo).
+No single `index.ts` with everything inside — that's exactly the spaghetti I want to avoid, and a typical mistake of someone new to Node (me).
 
-### Métricas objetivo (ambos servicios)
+### Target metrics (both services)
 
-No hace falta ser perfecto, pero sí tener un techo claro para detectar cuándo algo se está complicando:
+It doesn't have to be perfect, but there should be a clear ceiling to detect when something is getting complicated:
 
-- **Complejidad ciclomática (CC)**: ≤ 10 por función/método, idealmente ≤ 5. Si una función la supera, es señal de refactor (extraer función, simplificar condicionales, early returns).
-- **CRAP score**: ≤ 30 como límite duro, apuntar a < 15. Como el CRAP combina complejidad y cobertura de tests, una función compleja *sin* tests la dispara rápido — la salida casi siempre es simplificar o testear, no ignorar.
-- **DRY**: cero lógica de negocio duplicada entre capas o entre servicios. Duplicación de *estructura* (dos routers con forma parecida) está bien; duplicación de *decisiones* (la misma validación o regla escrita dos veces) no.
-- Estas métricas son una señal, no un objetivo en sí mismo — si bajar un número implica una abstracción forzada y menos legible, decímelo y lo discutimos.
+- **Cyclomatic complexity (CC)**: ≤ 10 per function/method, ideally ≤ 5. If a function exceeds it, that's a signal to refactor (extract a function, simplify conditionals, early returns).
+- **CRAP score**: ≤ 30 as a hard limit, aim for < 15. Since CRAP combines complexity and test coverage, a complex function *without* tests shoots it up fast — the way out is almost always to simplify or to test, not to ignore it.
+- **DRY**: zero duplicated business logic across layers or across services. Duplicated *structure* (two routers with a similar shape) is fine; duplicated *decisions* (the same validation or rule written twice) is not.
+- These metrics are a signal, not a goal in themselves — if lowering a number means a forced, less readable abstraction, tell me and we'll discuss it.
 
 ### Testing
 
-- **Pirámide de tests**: mayoría de unit tests (rápidos, sin IO real), pocos tests de integración (contra Postgres real, vía Docker) para los flujos críticos (auth, el flujo de notificación end-to-end).
-- **Unit tests**: siguen AAA (Arrange-Act-Assert) y los principios FIRST (Fast, Independent, Repeatable, Self-validating, Timely). Un concepto por test, nombres que describen el comportamiento esperado, no la implementación.
-- En `api/`: los **services** se testean mockeando el repository (no pegan contra la base real); los **repositories** se testean con integración real contra Postgres.
-- En `notifier/`: los **services** se testean mockeados; las rutas/controllers con tests de integración livianos (supertest o similar).
-- Cobertura objetivo: ≥ 80% en `services/` y `repositories/` (donde vive la lógica que importa), sin perseguir 100% en capas triviales (routers finos, schemas).
+- **Test pyramid**: mostly unit tests (fast, no real IO), a few integration tests (against real Postgres, via Docker) for the critical flows (auth, the end-to-end notification flow).
+- **Unit tests**: follow AAA (Arrange-Act-Assert) and the FIRST principles (Fast, Independent, Repeatable, Self-validating, Timely). One concept per test, names that describe the expected behavior, not the implementation.
+- In `api/`: **services** are tested by mocking the repository (they don't hit the real database); **repositories** are tested with real integration against Postgres.
+- In `notifier/`: **services** are tested with mocks; routes/controllers with lightweight integration tests (supertest or similar).
+- Target coverage: ≥ 80% in `services/` and `repositories/` (where the logic that matters lives), without chasing 100% in trivial layers (thin routers, schemas).
 
-## Cómo quiero que trabajes conmigo acá
+## How I want you to work with me here
 
-- Priorizá que el proyecto funcione de punta a punta en cada etapa (ver abajo) antes de sumar la siguiente.
-- Cuando escribas código Node/Express, agregá comentarios breves explicando el *por qué* de los patrones que no son obvios viniendo de Python/Django (por qué algo es async, qué hace un middleware, qué son `req`/`res`).
-- Dejá un `README.md` en cada servicio con cómo levantarlo (dentro y fuera de Docker si aplica, variables de entorno, cómo correr migraciones, cómo correr tests).
-- Al final de cada sesión de trabajo, un resumen corto de qué quedó funcionando y qué sigue — para tener claro el estado real del proyecto en cualquier momento.
-- Antes de dar una etapa por cerrada, corré el skill `verificacion-calidad` (ver `.claude/skills/verificacion-calidad/SKILL.md`) y mostrame el resultado. Si algo no pasa el umbral, lo arreglamos antes de avanzar — no se acumula deuda de una etapa a la siguiente.
+- Prioritize the project working end to end at each stage (see below) before adding the next one.
+- When you write Node/Express code, add short comments explaining the *why* of patterns that aren't obvious coming from Python/Django (why something is async, what a middleware does, what `req`/`res` are).
+- Leave a `README.md` in each service on how to run it (inside and outside Docker if applicable, environment variables, how to run migrations, how to run tests).
+- At the end of each work session, a short summary of what's working and what's next — so the real state of the project is clear at any time.
+- Before closing a stage, run the `quality-check` skill (see `.claude/skills/quality-check/SKILL.md`) and show me the result. If something doesn't meet the threshold, we fix it before moving on — debt doesn't carry over from one stage to the next.
 
-## Etapas (por objetivo, no por fecha)
+## Stages (by goal, not by date)
 
-El proyecto avanza por etapas. No hay fechas fijas — cada etapa se da por terminada cuando se cumple su objetivo, no por el calendario.
+The project moves forward in stages. There are no fixed dates — each stage is done when its goal is met, not by the calendar.
 
-1. **Base funcional**: ambos servicios arrancan con Docker Compose, con la estructura en capas ya aplicada desde el inicio (no se arranca espagueti para "ordenar después"). La API tiene JWT y CRUD básico de `Proceso` contra Postgres, y el notifier recibe y loguea un evento de prueba desde la API.
-2. **Tarea en segundo plano real**: la API dispara el aviso al notifier automáticamente según la fecha de entrevista de un `Proceso`, con tests unitarios (service mockeado) y al menos un test de integración del flujo completo.
-3. **Solidez de Node**: estructura más prolija del notifier (rutas/controllers/services separados, manejo de errores, validación de entrada), y que pueda explicar con soltura el event loop y async/await con ejemplos propios del código ya escrito.
-4. **Solidez de FastAPI**: revisar permisos, manejo de errores HTTP, documentación OpenAPI completa, y comparar con criterio frente a Django/DRF.
-5. **Extensión abierta**: a partir de acá, sumar lo que tenga sentido (frontend en Next.js para consumir la API, otra entidad, otra integración) según lo que vaya necesitando para la búsqueda laboral o simplemente para seguir aprendiendo.
+1. **Functional base**: both services start with Docker Compose, with the layered structure applied from the start (no starting with spaghetti to "clean up later"). The API has JWT and basic CRUD for `JobApplication` against Postgres, and the notifier receives and logs a test event from the API.
+2. **Real background task**: the API automatically sends the reminder to the notifier based on a `JobApplication`'s interview date, with unit tests (mocked service) and at least one integration test of the full flow.
+3. **Node solidity**: a cleaner notifier structure (separate routes/controllers/services, error handling, input validation), and being able to explain the event loop and async/await fluently with examples from the code already written.
+4. **FastAPI solidity**: review permissions, HTTP error handling, complete OpenAPI documentation, and compare thoughtfully against Django/DRF.
+5. **Open extension**: from here on, add whatever makes sense (a Next.js frontend consuming the API, another entity, another integration) depending on what I need for the job search or simply to keep learning.
 
-Cada etapa se cierra solo si pasa el skill de verificación de calidad (umbrales de complejidad/CRAP/cobertura de la sección anterior).
+Each stage closes only if it passes the quality check skill (the complexity/CRAP/coverage thresholds from the previous section).
 
 ## Agent skills
 

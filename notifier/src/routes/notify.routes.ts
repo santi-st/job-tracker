@@ -10,9 +10,9 @@ interface NotifyRouterDeps {
   internalToken: string;
 }
 
-// Un Router es un "mini app" con sus propias rutas, que después se monta en la
-// app principal (parecido a un APIRouter de FastAPI o un urls.py de Django).
-// Los middlewares se ejecutan en el orden en que se listan: auth → validación → controller.
+// A Router is a "mini app" with its own routes, later mounted on the main
+// app (similar to a FastAPI APIRouter or a Django urls.py).
+// Middlewares run in the order they are listed: auth → validation → controller.
 export function createNotifyRouter({ service, internalToken }: NotifyRouterDeps): Router {
   const router = Router();
   router.post(

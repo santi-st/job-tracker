@@ -1,7 +1,7 @@
-"""Contrato de los Eventos que la API le manda al notifier (`POST /notify`).
+"""Contract of the Events the API sends to the notifier (`POST /notify`).
 
-El notifier valida el mismo contrato con zod (notifier/src/schemas/event.schema.ts).
-Si cambia uno, hay que cambiar el otro.
+The notifier validates the same contract with zod (notifier/src/schemas/event.schema.ts).
+If one changes, the other must change too.
 """
 
 from datetime import UTC, datetime
@@ -29,5 +29,5 @@ class ApplicationCreatedEvent(BaseModel):
     data: ApplicationCreatedData
 
 
-# Con más tipos de Evento esto pasa a ser una unión discriminada por `type`.
+# With more Event types this becomes a union discriminated by `type`.
 Event = ApplicationCreatedEvent

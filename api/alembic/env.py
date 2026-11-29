@@ -17,7 +17,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """Genera el SQL sin conectarse (`alembic upgrade head --sql`)."""
+    """Generates the SQL without connecting (`alembic upgrade head --sql`)."""
     context.configure(
         url=get_settings().database_url,
         target_metadata=target_metadata,
@@ -35,8 +35,8 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    # Alembic es sync por dentro: con un driver async (asyncpg) se abre la
-    # conexión async y se le pasa la parte sync vía `run_sync`.
+    # Alembic is sync internally: with an async driver (asyncpg) we open an
+    # async connection and hand it the sync part via `run_sync`.
     engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)

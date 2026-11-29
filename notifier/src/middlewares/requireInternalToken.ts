@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
 
-// Un middleware es una función (req, res, next) que corre ANTES del handler.
-// Puede cortar la cadena respondiendo (acá: 401), o dejarla seguir llamando a
-// `next()`. Es el equivalente a un middleware de Django, pero por ruta.
+// A middleware is a function (req, res, next) that runs BEFORE the handler.
+// It can cut the chain short by responding (here: 401), or let it continue by
+// calling `next()`. It's the equivalent of a Django middleware, but per route.
 export function requireInternalToken(expectedToken: string): RequestHandler {
   const expected = Buffer.from(expectedToken);
 
@@ -17,8 +17,8 @@ export function requireInternalToken(expectedToken: string): RequestHandler {
   };
 }
 
-// timingSafeEqual tarda lo mismo sin importar en qué byte difieren los tokens,
-// así no se puede adivinar el secreto midiendo tiempos de respuesta.
+// timingSafeEqual takes the same time regardless of which byte the tokens differ in,
+// so the secret can't be guessed by measuring response times.
 function tokensMatch(provided: Buffer, expected: Buffer): boolean {
   return provided.length === expected.length && timingSafeEqual(provided, expected);
 }

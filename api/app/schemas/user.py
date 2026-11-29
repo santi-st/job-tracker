@@ -10,8 +10,8 @@ class UserCreate(BaseModel):
 
 
 class UserRead(BaseModel):
-    # from_attributes: permite construir el schema desde el modelo de SQLAlchemy
-    # (lo hace FastAPI con `response_model`). Así nunca se expone el modelo directo.
+    # from_attributes: lets the schema be built from the SQLAlchemy model
+    # (FastAPI does it with `response_model`). That way the model is never exposed directly.
     model_config = ConfigDict(from_attributes=True)
 
     id: int

@@ -5,10 +5,10 @@ from app.schemas.events import Event
 
 
 class BackgroundTasksEventPublisher:
-    """Implementa el puerto EventPublisher con los BackgroundTasks de FastAPI.
+    """Implements the EventPublisher port with FastAPI's BackgroundTasks.
 
-    La tarea corre en el mismo proceso, DESPUÉS de mandar la respuesta: el cliente
-    no espera al notifier. Si el proceso muere antes, el Evento se pierde (ADR 0001).
+    The task runs in the same process, AFTER the response is sent: the client
+    doesn't wait for the notifier. If the process dies first, the Event is lost (ADR 0001).
     """
 
     def __init__(self, background_tasks: BackgroundTasks, client: NotifierClient) -> None:

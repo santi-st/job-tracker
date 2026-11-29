@@ -11,19 +11,19 @@ export interface AppDeps {
   notificationService: NotificationService;
 }
 
-// Armar la app (createApp) está separado de levantar el servidor (index.ts):
-// así los tests usan la app con supertest sin abrir un puerto real.
+// Building the app (createApp) is separate from starting the server (index.ts):
+// that way tests use the app with supertest without opening a real port.
 export function createApp({ internalToken, logger, notificationService }: AppDeps): Express {
   const app = express();
 
-  // app.use registra middlewares globales, en orden. express.json() parsea el
-  // body JSON y lo deja en req.body (sin esto, req.body es undefined).
+  // app.use registers global middlewares, in order. express.json() parses the
+  // JSON body and puts it in req.body (without it, req.body is undefined).
   app.use(express.json({ limit: '100kb' }));
 
   app.use(createHealthRouter());
   app.use(createNotifyRouter({ service: notificationService, internalToken }));
 
-  // Al final: si ninguna ruta respondió, 404; si algo lanzó un error, el error handler.
+  // At the end: if no route responded, 404; if something threw, the error handler.
   app.use(notFound);
   app.use(errorHandler(logger));
 

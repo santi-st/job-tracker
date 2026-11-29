@@ -2,7 +2,7 @@
   "name": "notifier",
   "version": "0.1.0",
   "private": true,
-  "description": "Recibe Eventos de la API y genera Notificaciones.",
+  "description": "Receives Events from the API and produces Notifications.",
   "type": "module",
   "engines": {
     "node": ">=24"

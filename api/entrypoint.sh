@@ -1,7 +1,7 @@
 #!/bin/sh
-# Aplica las migraciones pendientes y después ejecuta el comando del contenedor
-# (uvicorn, pytest, alembic...). `exec` reemplaza al shell para que el proceso
-# reciba las señales (SIGTERM) directamente.
+# Applies pending migrations and then runs the container's command
+# (uvicorn, pytest, alembic...). `exec` replaces the shell so the process
+# receives signals (SIGTERM) directly.
 set -e
 alembic upgrade head
 exec "$@"

@@ -8,8 +8,8 @@ import { makeEvent } from '../fixtures.ts';
 const TOKEN = 'internal-token-for-tests';
 
 function makeApp(notify: NotificationService['notify'] = vi.fn().mockResolvedValue({ id: 'n-1' })) {
-  // supertest recibe la app de Express y le hace requests en memoria, sin
-  // levantar un puerto: es el equivalente al TestClient de FastAPI.
+  // supertest takes the Express app and sends it in-memory requests, without
+  // opening a port: it's the equivalent of FastAPI's TestClient.
   const app = createApp({
     internalToken: TOKEN,
     logger: createLogger('silent'),

@@ -1,44 +1,44 @@
 # Job Tracker
 
-Tracker personal de búsqueda laboral: registra las postulaciones de un usuario, sus entrevistas y las notas de cada conversación, y avisa cuando se acerca una entrevista.
+Personal job search tracker: it records a user's job applications, their interviews and the notes from each conversation, and sends a reminder when an interview is coming up.
 
-El código usa los nombres en inglés indicados entre paréntesis; el glosario se escribe en español.
+Each term's code name is shown in parentheses.
 
 ## Language
 
-**Usuario** (`User`):
-Persona que usa el tracker para seguir su propia búsqueda. Es dueña de sus Procesos y solo ella los ve.
-_Avoid_: cuenta, cliente
+**User** (`User`):
+Person who uses the tracker to follow their own job search. They own their Job Applications and only they can see them.
+_Avoid_: account, customer
 
-**Proceso** (`JobApplication`):
-Una postulación a un puesto concreto en una empresa, de principio a fin. Dos puestos en la misma empresa son dos Procesos; si te vuelven a contactar después de que uno se cerró, es un Proceso nuevo.
-_Avoid_: postulación, aplicación, búsqueda, oportunidad
+**Job Application** (`JobApplication`):
+An application to one specific position at one company, from start to finish. Two positions at the same company are two Job Applications; if a company reaches out again after one was closed, that's a new Job Application.
+_Avoid_: application (alone), process, search, opportunity
 
-**Estado** (`ApplicationStatus`):
-Etapa en la que está un Proceso. Es un conjunto cerrado: `applied`, `interviewing`, `offer`, `accepted`, `rejected` (la empresa lo cerró), `withdrawn` (el Usuario se bajó).
-_Avoid_: fase, stage
+**Status** (`ApplicationStatus`):
+The stage a Job Application is in. It's a closed set: `applied`, `interviewing`, `offer`, `accepted`, `rejected` (the company closed it), `withdrawn` (the User dropped out).
+_Avoid_: phase, stage
 
-**Entrevista** (`Interview`):
-Un encuentro agendado dentro de un Proceso, en una fecha y hora concretas. Un Proceso acumula varias, y forman su historial. Si se reprograma, sigue siendo la misma Entrevista con otra fecha.
-_Avoid_: reunión, llamada, call
+**Interview** (`Interview`):
+A scheduled meeting within a Job Application, at a specific date and time. A Job Application accumulates several, and they make up its history. If it's rescheduled, it's still the same Interview with a different date.
+_Avoid_: meeting, call
 
-**Estado de entrevista** (`InterviewStatus`):
-`scheduled`, `completed` o `cancelled`. Que la fecha haya pasado no implica que la Entrevista se haya hecho.
+**Interview status** (`InterviewStatus`):
+`scheduled`, `completed` or `cancelled`. A date in the past doesn't imply the Interview took place.
 
-**Próxima entrevista** (`next_interview`):
-La Entrevista `scheduled` más cercana en el futuro de un Proceso. Se deriva del historial, no se registra por separado.
+**Next interview** (`next_interview`):
+The nearest upcoming `scheduled` Interview of a Job Application. It's derived from the history, not stored separately.
 
-**Notificación** (`Notification`):
-Aviso que el sistema le manda al Usuario cuando pasa algo relevante en uno de sus Procesos (por ejemplo, que se acerca una Entrevista).
-_Avoid_: alerta, mensaje
+**Notification** (`Notification`):
+A message the system sends the User when something relevant happens in one of their Job Applications (for example, an Interview is coming up).
+_Avoid_: alert, message
 
-**Evento** (`event`):
-Hecho del dominio que la API comunica al notifier, identificado por un `type` como `application.created`. Un Evento puede derivar en una Notificación.
-_Avoid_: mensaje, webhook
+**Event** (`event`):
+A domain fact the API communicates to the notifier, identified by a `type` such as `application.created`. An Event may result in a Notification.
+_Avoid_: message, webhook
 
-**Nota** (`Note`):
-Lo que el Usuario registra de una conversación con un recruiter o entrevistador dentro de un Proceso.
-_Avoid_: comentario, apunte
+**Note** (`Note`):
+What the User records about a conversation with a recruiter or interviewer within a Job Application.
+_Avoid_: comment
 
-**Dueño** (`owner`):
-El Usuario al que pertenece un Proceso. Para cualquier otro Usuario, ese Proceso no existe.
+**Owner** (`owner`):
+The User a Job Application belongs to. For any other User, that Job Application doesn't exist.
