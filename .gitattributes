@@ -1,0 +1,4 @@
+* text=auto
+# Los scripts que se ejecutan dentro de contenedores Linux tienen que tener LF:
+# un entrypoint con CRLF falla con "no such file or directory".
+*.sh text eol=lf
