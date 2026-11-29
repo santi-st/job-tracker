@@ -1,0 +1,67 @@
+# Entorno completo de desarrollo: `docker compose up --build`.
+# Los valores salen de `.env` (copiar desde `.env.example`).
+name: job-tracker
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Lo usa el script de init para crear la base de tests.
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Los scripts de acá corren SOLO la primera vez (con el volumen vacío).
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # `$$` escapa el `$` para que lo expanda el shell del contenedor, no compose.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_TEST_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      NOTIFIER_URL: http://notifier:3000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      # En Docker Desktop sobre Windows los eventos de archivos del bind mount
+      # no siempre llegan al contenedor; con polling, --reload funciona igual.
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      notifier:
+        condition: service_started
+
+  notifier:
+    build: ./notifier
+    command: node --watch src/index.ts
+    # tini como PID 1: reenvía SIGTERM a Node y limpia procesos zombies.
+    init: true
+    environment:
+      PORT: 3000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Expuesto al host solo para poder pegarle con curl mientras aprendemos.
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./notifier:/app
+      # Volumen anónimo: evita que el bind mount pise el node_modules instalado
+      # en la imagen (compilado para Linux, no para el host).
+      - /app/node_modules
+
+volumes:
+  pgdata:
