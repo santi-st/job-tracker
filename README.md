@@ -1,17 +1,17 @@
 # Job Tracker
 
-Tracker de búsqueda laboral con dos servicios: una API en FastAPI y un notifier en Node/Express (TypeScript), todo bajo Docker Compose.
+Job search tracker with two services: a FastAPI API and a Node/Express (TypeScript) notifier, all running under Docker Compose.
 
 ```bash
-cp .env.example .env     # cambiá los secretos
+cp .env.example .env     # change the secrets
 docker compose up --build
 ```
 
-| Servicio | URL | Docs |
+| Service | URL | Docs |
 |---|---|---|
 | API | http://localhost:8000/docs | [api/README.md](api/README.md) |
 | notifier | http://localhost:3000/health | [notifier/README.md](notifier/README.md) |
-| Postgres | solo dentro de la red de compose | |
+| Postgres | only inside the compose network | |
 
-- Glosario del dominio: [CONTEXT.md](CONTEXT.md)
-- Decisiones de arquitectura: [docs/adr/](docs/adr/)
+- Domain glossary: [CONTEXT.md](CONTEXT.md)
+- Architecture decisions: [docs/adr/](docs/adr/)
