@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express';
 import type { ZodType } from 'zod';
 
-// Middleware genérico: valida `req.body` contra un schema de zod. Si es válido,
-// reemplaza el body por el resultado parseado (limpio, sin campos extra) y sigue.
-// Es lo que en FastAPI hace Pydantic automáticamente al declarar el parámetro.
+// Generic middleware: validates `req.body` against a zod schema. If it's valid,
+// it replaces the body with the parsed result (clean, no extra fields) and continues.
+// It's what Pydantic does automatically in FastAPI when you declare the parameter.
 export function validateBody(schema: ZodType): RequestHandler {
   return (req, res, next) => {
     const result = schema.safeParse(req.body);

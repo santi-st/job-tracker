@@ -10,16 +10,16 @@ interface HttpError {
   expose?: boolean;
 }
 
-// Los errores de los middlewares de Express (por ejemplo, JSON mal formado en
-// express.json()) traen `status`: son culpa del cliente, no del servidor.
+// Errors from Express middlewares (for example, malformed JSON in
+// express.json()) carry a `status`: they're the client's fault, not the server's.
 function isClientError(err: unknown): err is HttpError {
   const status = (err as Partial<HttpError> | null)?.status;
   return typeof status === 'number' && status >= 400 && status < 500;
 }
 
-// Express reconoce un error handler porque tiene 4 parámetros (err, req, res, next).
-// Le llega cualquier error lanzado en un handler. En Express 5 eso incluye las
-// promesas rechazadas de handlers `async`: no hace falta envolverlos en try/catch.
+// Express recognizes an error handler because it has 4 parameters (err, req, res, next).
+// It receives any error thrown in a handler. In Express 5 that includes rejected
+// promises from `async` handlers: no need to wrap them in try/catch.
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (err, _req, res, _next) => {
     if (isClientError(err)) {

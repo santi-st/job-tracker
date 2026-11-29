@@ -1,5 +1,5 @@
-# Entorno completo de desarrollo: `docker compose up --build`.
-# Los valores salen de `.env` (copiar desde `.env.example`).
+# Full development environment: `docker compose up --build`.
+# Values come from `.env` (copy it from `.env.example`).
 name: job-tracker
 
 services:
@@ -9,14 +9,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      # Lo usa el script de init para crear la base de tests.
+      # Used by the init script to create the test database.
       POSTGRES_TEST_DB: ${POSTGRES_TEST_DB}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Los scripts de acá corren SOLO la primera vez (con el volumen vacío).
+      # Scripts in here run ONLY the first time (with an empty volume).
       - ./docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # `$$` escapa el `$` para que lo expanda el shell del contenedor, no compose.
+      # `$$` escapes `$` so the container's shell expands it, not compose.
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
@@ -32,8 +32,8 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       NOTIFIER_URL: http://notifier:3000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
-      # En Docker Desktop sobre Windows los eventos de archivos del bind mount
-      # no siempre llegan al contenedor; con polling, --reload funciona igual.
+      # On Docker Desktop for Windows, bind mount file events don't always
+      # reach the container; with polling, --reload still works.
       WATCHFILES_FORCE_POLLING: "true"
     ports:
       - "8000:8000"
@@ -48,19 +48,19 @@ services:
   notifier:
     build: ./notifier
     command: node --watch src/index.ts
-    # tini como PID 1: reenvía SIGTERM a Node y limpia procesos zombies.
+    # tini as PID 1: forwards SIGTERM to Node and reaps zombie processes.
     init: true
     environment:
       PORT: 3000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-    # Expuesto al host solo para poder pegarle con curl mientras aprendemos.
+    # Exposed to the host only so we can hit it with curl while learning.
     ports:
       - "3000:3000"
     volumes:
       - ./notifier:/app
-      # Volumen anónimo: evita que el bind mount pise el node_modules instalado
-      # en la imagen (compilado para Linux, no para el host).
+      # Anonymous volume: keeps the bind mount from overwriting the node_modules
+      # installed in the image (built for Linux, not for the host).
       - /app/node_modules
 
 volumes:

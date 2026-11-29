@@ -1,6 +1,6 @@
 # api — FastAPI
 
-Main API of the tracker: Users, JWT authentication and CRUD for Procesos (`/applications`).
+Main API of the tracker: Users, JWT authentication and CRUD for Job Applications (`/applications`).
 Domain terms are defined in [`CONTEXT.md`](../CONTEXT.md).
 
 ## Running it
@@ -70,10 +70,10 @@ app/
 
 ### How an Event travels
 
-1. `JobApplicationService.create` persists the Proceso and calls `publisher.publish(event)`. The service doesn't know how it gets delivered.
+1. `JobApplicationService.create` persists the Job Application and calls `publisher.publish(event)`. The service doesn't know how it gets delivered.
 2. In the real app, `publisher` is a `BackgroundTasksEventPublisher`: it schedules `NotifierClient.send` as a background task.
 3. FastAPI sends the `201` response and **then** runs the task, which does `POST /notify` to the notifier.
-4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-http-directo-api-notifier.md)).
+4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-direct-http-api-to-notifier.md)).
 
 ## Outside Docker (optional)
 

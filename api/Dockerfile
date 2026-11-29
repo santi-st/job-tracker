@@ -7,8 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Primero solo los requirements: la capa de pip queda cacheada mientras no cambien.
-# Se instalan las dev-deps porque esta imagen es solo de desarrollo (tests y linters corren adentro).
+# Requirements first: the pip layer stays cached as long as they don't change.
+# Dev deps are installed because this image is development-only (tests and linters run inside it).
 COPY requirements.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 

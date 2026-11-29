@@ -20,7 +20,7 @@ async def register(data: UserCreate, auth: AuthServiceDep) -> User:
 async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], auth: AuthServiceDep
 ) -> Token:
-    # OAuth2 llama "username" al identificador; en este sistema es el email.
+    # OAuth2 calls the identifier "username"; in this system it's the email.
     access_token = await auth.authenticate(form.username, form.password)
     return Token(access_token=access_token)
 

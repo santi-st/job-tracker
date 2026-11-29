@@ -18,13 +18,13 @@ _http_url = TypeAdapter(HttpUrl)
 
 
 def _validate_http_url(value: str) -> str:
-    # Valida que sea una URL http(s) pero conserva el string tal cual lo mandó el
-    # usuario (HttpUrl lo normalizaría, por ejemplo agregando "/" al final).
+    # Validates that it's an http(s) URL but keeps the string exactly as the user
+    # sent it (HttpUrl would normalize it, for example by adding a trailing "/").
     _http_url.validate_python(value)
     return value
 
 
-# Restricciones definidas una sola vez y compartidas por Create y Update.
+# Constraints defined once and shared by Create and Update.
 CompanyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 PositionTitle = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -40,7 +40,7 @@ class JobApplicationCreate(BaseModel):
 
 
 class JobApplicationUpdate(BaseModel):
-    """Body del PATCH: todos los campos son opcionales y solo se aplican los enviados."""
+    """PATCH body: every field is optional and only the ones sent are applied."""
 
     company: CompanyName | None = None
     position: PositionTitle | None = None
@@ -49,8 +49,8 @@ class JobApplicationUpdate(BaseModel):
 
     @model_validator(mode="after")
     def _reject_null_for_required_fields(self) -> Self:
-        # "No mandar el campo" (no cambiarlo) es distinto de mandarlo en null.
-        # job_url puede volver a null; los demás campos no.
+        # "Not sending the field" (don't change it) is different from sending it as null.
+        # job_url can go back to null; the other fields can't.
         for field in ("company", "position", "status"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
@@ -58,7 +58,7 @@ class JobApplicationUpdate(BaseModel):
 
 
 class JobApplicationFilters(BaseModel):
-    """Query params del listado."""
+    """Query params for the list endpoint."""
 
     status: ApplicationStatus | None = None
     limit: int = Field(default=50, ge=1, le=100)

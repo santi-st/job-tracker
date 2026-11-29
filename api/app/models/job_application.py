@@ -8,7 +8,7 @@ from app.models.base import Base
 
 
 class ApplicationStatus(StrEnum):
-    """Estado de un Proceso (ver CONTEXT.md). Conjunto cerrado."""
+    """Status of a Job Application (see CONTEXT.md). Closed set."""
 
     APPLIED = "applied"
     INTERVIEWING = "interviewing"
@@ -19,7 +19,7 @@ class ApplicationStatus(StrEnum):
 
 
 class JobApplication(Base):
-    """Proceso: una postulación a un puesto concreto en una empresa."""
+    """Job Application: an application to one specific position at one company."""
 
     __tablename__ = "job_applications"
 
@@ -28,7 +28,7 @@ class JobApplication(Base):
     company: Mapped[str] = mapped_column(String(200))
     position: Mapped[str] = mapped_column(String(200))
     status: Mapped[ApplicationStatus] = mapped_column(
-        # values_callable: guarda "applied" (el valor) y no "APPLIED" (el nombre).
+        # values_callable: stores "applied" (the value), not "APPLIED" (the name).
         Enum(
             ApplicationStatus,
             name="application_status",

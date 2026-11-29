@@ -20,7 +20,7 @@ CONFIG = TokenConfig(
 
 @pytest.fixture
 def users() -> AsyncMock:
-    # spec=UserRepository: el mock falla si el service llama un método que no existe.
+    # spec=UserRepository: the mock fails if the service calls a method that doesn't exist.
     repo = AsyncMock(spec=UserRepository)
     repo.get_by_email.return_value = None
     return repo

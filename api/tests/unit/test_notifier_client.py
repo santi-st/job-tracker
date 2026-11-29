@@ -15,7 +15,7 @@ def make_event() -> ApplicationCreatedEvent:
 
 
 def make_client(handler) -> NotifierClient:
-    # MockTransport: httpx llama a `handler` en lugar de abrir una conexión real.
+    # MockTransport: httpx calls `handler` instead of opening a real connection.
     return NotifierClient(
         base_url="http://notifier:3000",
         internal_token="internal-token-1234",

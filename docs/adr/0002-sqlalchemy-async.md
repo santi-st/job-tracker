@@ -1,9 +1,9 @@
-# SQLAlchemy en modo async
+# SQLAlchemy in async mode
 
-La API usa SQLAlchemy 2.0 async con `asyncpg` y endpoints `async def`, en lugar del modo sync (que FastAPI correría en un threadpool). Para esta carga, el modo sync sería más simple y alcanzaría igual. Elegimos async porque el objetivo del proyecto es dominar el modelo de concurrencia de FastAPI y poder compararlo con el event loop de Node.
+The API uses async SQLAlchemy 2.0 with `asyncpg` and `async def` endpoints, instead of sync mode (which FastAPI would run in a threadpool). For this load, sync mode would be simpler and would be enough. We chose async because the project's goal is to master FastAPI's concurrency model and be able to compare it with Node's event loop.
 
 ## Consequences
 
-- No hay lazy loading: las relaciones se cargan explícitamente (`selectinload`), y acceder a una relación no cargada falla en vez de disparar una query escondida.
-- Una llamada bloqueante dentro de un `async def` (librería sync, `time.sleep`) frena todo el event loop. Hay que revisarlo en cada dependencia nueva.
-- Los tests necesitan `pytest-asyncio` y fixtures de sesión async.
+- There's no lazy loading: relationships are loaded explicitly (`selectinload`), and accessing an unloaded relationship fails instead of firing a hidden query.
+- A blocking call inside an `async def` (sync library, `time.sleep`) stalls the whole event loop. Check this with every new dependency.
+- Tests need `pytest-asyncio` and async session fixtures.

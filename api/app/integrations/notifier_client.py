@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class NotifierClient:
-    """Cliente HTTP del servicio notifier (ver ADR 0001)."""
+    """HTTP client for the notifier service (see ADR 0001)."""
 
     def __init__(
         self,
@@ -20,11 +20,11 @@ class NotifierClient:
         self._base_url = base_url
         self._internal_token = internal_token
         self._timeout = timeout_seconds
-        # Inyectable para tests (httpx.MockTransport): no hace falta un servidor real.
+        # Injectable for tests (httpx.MockTransport): no real server needed.
         self._transport = transport
 
     async def send(self, event: Event) -> None:
-        """Manda el Evento. Nunca levanta: si el notifier falla, se loguea y se sigue."""
+        """Sends the Event. Never raises: if the notifier fails, it logs and moves on."""
         try:
             async with httpx.AsyncClient(
                 base_url=self._base_url, timeout=self._timeout, transport=self._transport

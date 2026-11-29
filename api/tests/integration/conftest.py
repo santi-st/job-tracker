@@ -1,7 +1,7 @@
-"""Fixtures de integración: Postgres real (la base `jobtracker_test` del compose).
+"""Integration fixtures: real Postgres (the compose `jobtracker_test` database).
 
-Cada test corre dentro de una transacción que se revierte al final, así los
-tests no se ven entre sí y no hace falta limpiar tablas a mano.
+Each test runs inside a transaction that is rolled back at the end, so tests
+don't see each other and there's no need to clean tables by hand.
 """
 
 import asyncio
@@ -23,7 +23,7 @@ from app.schemas.events import Event
 def _test_database_url() -> str:
     url = get_settings().test_database_url
     if not url:
-        pytest.skip("TEST_DATABASE_URL no está configurada (correr vía docker compose)")
+        pytest.skip("TEST_DATABASE_URL is not set (run via docker compose)")
     return url
 
 
@@ -37,7 +37,7 @@ async def _reset_schema(url: str) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def _schema() -> None:
-    # Fixture sync con su propio event loop: se crea el esquema una vez por corrida.
+    # Sync fixture with its own event loop: the schema is created once per run.
     asyncio.run(_reset_schema(_test_database_url()))
 
 
@@ -46,8 +46,8 @@ async def session() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(_test_database_url(), poolclass=NullPool)
     async with engine.connect() as connection:
         transaction = await connection.begin()
-        # create_savepoint: los commit() del código bajo test se convierten en
-        # SAVEPOINTs dentro de la transacción externa, que al final se revierte.
+        # create_savepoint: commit() calls in the code under test become
+        # SAVEPOINTs inside the outer transaction, which is rolled back at the end.
         test_session = AsyncSession(
             bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
         )
@@ -60,7 +60,7 @@ async def session() -> AsyncIterator[AsyncSession]:
 
 
 class FakeEventPublisher:
-    """Doble del puerto EventPublisher: registra lo publicado en vez de mandarlo."""
+    """Test double for the EventPublisher port: records what's published instead of sending it."""
 
     def __init__(self) -> None:
         self.events: list[Event] = []
@@ -92,7 +92,7 @@ async def client(
 async def register_and_login(
     client: httpx.AsyncClient, email: str = "ana@example.com", password: str = "s3cret-pass"
 ) -> dict[str, str]:
-    """Registra un Usuario y devuelve los headers con su token."""
+    """Registers a User and returns the headers with their token."""
     await client.post("/auth/register", json={"email": email, "password": password})
     response = await client.post("/auth/login", data={"username": email, "password": password})
     return {"Authorization": f"Bearer {response.json()['access_token']}"}

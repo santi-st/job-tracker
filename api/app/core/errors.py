@@ -1,7 +1,7 @@
-"""Traducción de errores de negocio a respuestas HTTP.
+"""Translation of business errors into HTTP responses.
 
-Los services levantan DomainError sin saber de HTTP; acá se decide el código.
-El body mantiene el formato default de FastAPI: {"detail": "..."}.
+Services raise DomainError without knowing about HTTP; the status code is decided here.
+The body keeps FastAPI's default format: {"detail": "..."}.
 """
 
 from fastapi import FastAPI, Request, status
@@ -25,7 +25,7 @@ _STATUS_BY_ERROR: dict[type[DomainError], int] = {
 
 async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
     status_code = _STATUS_BY_ERROR.get(type(exc), status.HTTP_400_BAD_REQUEST)
-    # RFC 6750: un 401 de un esquema Bearer debe decir cómo autenticarse.
+    # RFC 6750: a 401 from a Bearer scheme must say how to authenticate.
     headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
     return JSONResponse(status_code=status_code, content={"detail": str(exc)}, headers=headers)
 

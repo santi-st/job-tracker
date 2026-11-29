@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
-// `process.env` es un objeto con TODOS los valores como string (o undefined).
-// Validarlo al arrancar con zod da dos cosas: fallar rápido si falta algo, y un
-// objeto tipado (PORT como number) en vez de strings sueltos por todo el código.
+// `process.env` is an object with ALL values as strings (or undefined).
+// Validating it at startup with zod gives two things: failing fast if something is
+// missing, and a typed object (PORT as a number) instead of loose strings everywhere.
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   INTERNAL_TOKEN: z.string().min(16),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
-// z.infer deriva el tipo de TypeScript del schema: una sola fuente de verdad.
+// z.infer derives the TypeScript type from the schema: a single source of truth.
 export type Config = z.infer<typeof envSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

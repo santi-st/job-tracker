@@ -1,4 +1,4 @@
-// Config "flat" de ESLint 9: un array de objetos que se aplican en orden.
+// ESLint 9 "flat" config: an array of objects applied in order.
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
@@ -8,9 +8,9 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     rules: {
-      // Umbral de complejidad ciclomática del proyecto (CLAUDE.md).
+      // The project's cyclomatic complexity threshold (CLAUDE.md).
       complexity: ['error', 10],
-      // Los error handlers de Express necesitan 4 parámetros aunque no usen `next`.
+      // Express error handlers need 4 parameters even if they don't use `next`.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },

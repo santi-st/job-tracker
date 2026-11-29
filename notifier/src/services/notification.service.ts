@@ -16,36 +16,36 @@ interface Message {
   body: string;
 }
 
-// Qué decirle al Usuario según el tipo de Evento. Con un `switch` sobre la unión
-// discriminada, TypeScript sabe qué forma tiene `event.data` en cada `case`, y
-// avisa si se agrega un tipo de Evento nuevo y no se lo maneja acá.
+// What to tell the User depending on the Event type. With a `switch` over the
+// discriminated union, TypeScript knows the shape of `event.data` in each `case`, and
+// complains if a new Event type is added and not handled here.
 export function renderMessage(event: NotificationEvent): Message {
   switch (event.type) {
     case 'application.created':
       return {
-        subject: `Nuevo proceso: ${event.data.company}`,
-        body: `Registraste tu postulación a ${event.data.position} en ${event.data.company}.`,
+        subject: `New job application: ${event.data.company}`,
+        body: `You applied for ${event.data.position} at ${event.data.company}.`,
       };
   }
 }
 
 export interface NotificationServiceDeps {
   logger: Logger;
-  // Reloj y generador de ids inyectables: los tests no dependen de la hora real.
+  // Injectable clock and id generator: tests don't depend on the real time.
   now?: () => Date;
   newId?: () => string;
 }
 
-// En vez de una clase, una "factory function" que cierra sobre sus dependencias
-// (closure). Es el patrón más común en Node para inyectar dependencias.
+// Instead of a class, a "factory function" that closes over its dependencies
+// (a closure). It's the most common pattern in Node for dependency injection.
 export function createNotificationService({
   logger,
   now = () => new Date(),
   newId = randomUUID,
 }: NotificationServiceDeps) {
   return {
-    // `async` aunque hoy no espere nada: el "envío" real (mail, push) va a ser
-    // I/O, y entonces la firma ya es la correcta. Quien llama siempre hace `await`.
+    // `async` even though it awaits nothing today: the real "sending" (email, push) will be
+    // I/O, so the signature is already the right one. Callers always `await` it.
     async notify(event: NotificationEvent): Promise<Notification> {
       const notification: Notification = {
         id: newId(),
@@ -54,7 +54,7 @@ export function createNotificationService({
         ...renderMessage(event),
         sentAt: now().toISOString(),
       };
-      // Por ahora "enviar" es loguear (etapa 1).
+      // For now "sending" means logging (stage 1).
       logger.info({ notification }, 'notification sent');
       return notification;
     },

@@ -13,20 +13,20 @@ from app.core.config import get_settings
 
 @lru_cache
 def get_engine() -> AsyncEngine:
-    # Lazy: el engine se crea en el primer uso y no al importar el módulo, así
-    # importar la app (por ejemplo en tests) no exige tener la base configurada.
+    # Lazy: the engine is created on first use, not at import time, so importing
+    # the app (in tests, for example) doesn't require a configured database.
     return create_async_engine(get_settings().database_url, pool_pre_ping=True)
 
 
 @lru_cache
 def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
-    # expire_on_commit=False: después del commit los atributos siguen cargados.
-    # En async es necesario, porque acceder a un atributo expirado dispararía una
-    # query implícita (lazy) y eso no está permitido fuera de un `await`.
+    # expire_on_commit=False: attributes stay loaded after commit.
+    # In async this is required, because accessing an expired attribute would fire
+    # an implicit (lazy) query, which isn't allowed outside an `await`.
     return async_sessionmaker(get_engine(), expire_on_commit=False)
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
-    """Dependencia de FastAPI: una sesión por request, que se cierra al terminar."""
+    """FastAPI dependency: one session per request, closed when it finishes."""
     async with get_sessionmaker()() as session:
         yield session

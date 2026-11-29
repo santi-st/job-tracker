@@ -17,7 +17,7 @@ from app.services.exceptions import (
 
 
 def normalize_email(email: str) -> str:
-    """Regla de negocio: el email identifica al Usuario sin importar mayúsculas."""
+    """Business rule: the email identifies the User regardless of case."""
     return email.strip().lower()
 
 
@@ -37,7 +37,7 @@ class AuthService:
         )
 
     async def authenticate(self, email: str, password: str) -> str:
-        """Valida credenciales y devuelve un access token."""
+        """Validates credentials and returns an access token."""
         user = await self._users.get_by_email(normalize_email(email))
         if user is None or not await verify_password(password, user.hashed_password):
             raise InvalidCredentialsError()

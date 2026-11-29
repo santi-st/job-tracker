@@ -10,7 +10,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 app = FastAPI(
     title="Job Tracker API",
     version="0.1.0",
-    description="Tracker de búsqueda laboral: Usuarios, Procesos y Eventos al notifier.",
+    description="Job search tracker: Users, Job Applications and Events to the notifier.",
 )
 register_exception_handlers(app)
 app.include_router(auth.router)

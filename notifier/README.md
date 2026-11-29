@@ -1,6 +1,6 @@
 # notifier — Node.js + Express (TypeScript)
 
-Receives Events from the API (`POST /notify`), validates them and produces a Notificación. In stage 1, "sending" a Notificación means logging it.
+Receives Events from the API (`POST /notify`), validates them and produces a Notification. In stage 1, "sending" a Notification means logging it.
 
 ## Running it
 
