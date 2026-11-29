@@ -1,0 +1,75 @@
+"""Cableado de dependencias: acá se arma cada service con sus colaboradores.
+
+Es el único lugar que conoce las implementaciones concretas (repositories,
+cliente del notifier); routers y services reciben lo que necesitan ya armado.
+"""
+
+from typing import Annotated
+
+from fastapi import BackgroundTasks, Depends
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_session
+from app.core.security import TokenConfig
+from app.integrations.event_publisher import BackgroundTasksEventPublisher
+from app.integrations.notifier_client import NotifierClient
+from app.models.user import User
+from app.repositories.job_application_repository import JobApplicationRepository
+from app.repositories.user_repository import UserRepository
+from app.services.auth_service import AuthService
+from app.services.job_application_service import JobApplicationService
+from app.services.ports import EventPublisher
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+# tokenUrl le indica a Swagger dónde está el login para el botón "Authorize".
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
+    token_config = TokenConfig(
+        secret=settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+        expire_minutes=settings.access_token_expire_minutes,
+    )
+    return AuthService(UserRepository(session), token_config)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_notifier_client(settings: SettingsDep) -> NotifierClient:
+    return NotifierClient(
+        base_url=settings.notifier_url,
+        internal_token=settings.internal_token,
+        timeout_seconds=settings.notifier_timeout_seconds,
+    )
+
+
+def get_event_publisher(
+    background_tasks: BackgroundTasks,
+    client: Annotated[NotifierClient, Depends(get_notifier_client)],
+) -> EventPublisher:
+    return BackgroundTasksEventPublisher(background_tasks, client)
+
+
+def get_job_application_service(
+    session: SessionDep,
+    publisher: Annotated[EventPublisher, Depends(get_event_publisher)],
+) -> JobApplicationService:
+    return JobApplicationService(JobApplicationRepository(session), publisher)
+
+
+JobApplicationServiceDep = Annotated[JobApplicationService, Depends(get_job_application_service)]
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)], auth: AuthServiceDep
+) -> User:
+    return await auth.get_user_from_token(token)
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]

@@ -1,0 +1,54 @@
+from app.core.security import (
+    InvalidTokenError,
+    TokenConfig,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
+from app.schemas.user import UserCreate
+from app.services.exceptions import (
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
+    NotAuthenticatedError,
+)
+
+
+def normalize_email(email: str) -> str:
+    """Regla de negocio: el email identifica al Usuario sin importar mayúsculas."""
+    return email.strip().lower()
+
+
+class AuthService:
+    def __init__(self, users: UserRepository, token_config: TokenConfig) -> None:
+        self._users = users
+        self._token_config = token_config
+
+    async def register(self, data: UserCreate) -> User:
+        email = normalize_email(data.email)
+        if await self._users.get_by_email(email) is not None:
+            raise EmailAlreadyRegisteredError()
+        return await self._users.create(
+            email=email,
+            hashed_password=await hash_password(data.password),
+            full_name=data.full_name,
+        )
+
+    async def authenticate(self, email: str, password: str) -> str:
+        """Valida credenciales y devuelve un access token."""
+        user = await self._users.get_by_email(normalize_email(email))
+        if user is None or not await verify_password(password, user.hashed_password):
+            raise InvalidCredentialsError()
+        return create_access_token(str(user.id), self._token_config)
+
+    async def get_user_from_token(self, token: str) -> User:
+        try:
+            user_id = int(decode_access_token(token, self._token_config))
+        except (InvalidTokenError, ValueError) as exc:
+            raise NotAuthenticatedError() from exc
+        user = await self._users.get_by_id(user_id)
+        if user is None:
+            raise NotAuthenticatedError()
+        return user

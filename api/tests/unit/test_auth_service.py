@@ -1,0 +1,103 @@
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.core.security import TokenConfig, create_access_token, decode_access_token, hash_password
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
+from app.schemas.user import UserCreate
+from app.services.auth_service import AuthService
+from app.services.exceptions import (
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
+    NotAuthenticatedError,
+)
+
+CONFIG = TokenConfig(
+    secret="test-secret-with-enough-length-1234", algorithm="HS256", expire_minutes=30
+)
+
+
+@pytest.fixture
+def users() -> AsyncMock:
+    # spec=UserRepository: el mock falla si el service llama un método que no existe.
+    repo = AsyncMock(spec=UserRepository)
+    repo.get_by_email.return_value = None
+    return repo
+
+
+@pytest.fixture
+def service(users: AsyncMock) -> AuthService:
+    return AuthService(users, CONFIG)
+
+
+async def make_user(user_id: int = 1, password: str = "s3cret-pass") -> User:
+    return User(id=user_id, email="ana@example.com", hashed_password=await hash_password(password))
+
+
+async def test_register_stores_normalized_email(service, users):
+    await service.register(UserCreate(email="Ana@Example.COM", password="s3cret-pass"))
+
+    assert users.create.await_args.kwargs["email"] == "ana@example.com"
+
+
+async def test_register_never_stores_the_plain_password(service, users):
+    await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))
+
+    assert users.create.await_args.kwargs["hashed_password"] != "s3cret-pass"
+
+
+async def test_register_rejects_an_already_registered_email(service, users):
+    users.get_by_email.return_value = await make_user()
+
+    with pytest.raises(EmailAlreadyRegisteredError):
+        await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))
+
+
+async def test_authenticate_returns_token_for_the_user(service, users):
+    users.get_by_email.return_value = await make_user(user_id=7)
+
+    token = await service.authenticate("ana@example.com", "s3cret-pass")
+
+    assert decode_access_token(token, CONFIG) == "7"
+
+
+async def test_authenticate_looks_up_email_case_insensitively(service, users):
+    users.get_by_email.return_value = await make_user()
+
+    await service.authenticate("ANA@example.com", "s3cret-pass")
+
+    users.get_by_email.assert_awaited_once_with("ana@example.com")
+
+
+async def test_authenticate_rejects_wrong_password(service, users):
+    users.get_by_email.return_value = await make_user()
+
+    with pytest.raises(InvalidCredentialsError):
+        await service.authenticate("ana@example.com", "wrong-pass")
+
+
+async def test_authenticate_rejects_unknown_email(service):
+    with pytest.raises(InvalidCredentialsError):
+        await service.authenticate("nobody@example.com", "whatever")
+
+
+async def test_get_user_from_token_returns_the_token_owner(service, users):
+    user = await make_user(user_id=7)
+    users.get_by_id.return_value = user
+
+    result = await service.get_user_from_token(create_access_token("7", CONFIG))
+
+    assert result is user
+
+
+async def test_get_user_from_token_rejects_malformed_token(service):
+    with pytest.raises(NotAuthenticatedError):
+        await service.get_user_from_token("not-a-jwt")
+
+
+async def test_get_user_from_token_rejects_token_of_deleted_user(service, users):
+    users.get_by_id.return_value = None
+
+    with pytest.raises(NotAuthenticatedError):
+        await service.get_user_from_token(create_access_token("7", CONFIG))
