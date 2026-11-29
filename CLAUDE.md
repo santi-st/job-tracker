@@ -68,6 +68,7 @@ api/app/
   schemas/      # Pydantic: contratos de entrada/salida (nunca exponer el modelo de SQLAlchemy directo)
   services/     # Lógica de negocio. No conoce HTTP ni SQL directamente.
   repositories/ # Acceso a datos (SQLAlchemy). El service no arma queries, se las pide al repository.
+  integrations/ # Adaptadores a sistemas externos (cliente HTTP del notifier). Implementan los puertos de services/ports.py.
   models/       # Modelos de SQLAlchemy (persistencia)
   core/         # Config, seguridad (JWT), dependencias compartidas
   main.py
@@ -85,8 +86,10 @@ notifier/src/
   controllers/  # Lee el request, llama al service, arma la respuesta
   services/     # Lógica de negocio (acá vive el "qué hacer con la notificación")
   middlewares/  # Validación, manejo de errores, logging
+  schemas/      # Contratos zod (espejo de los schemas de Eventos de la API)
   config/
-  index.ts
+  app.ts        # Arma la app de Express (testeable sin abrir puerto)
+  index.ts      # Solo arranque
 ```
 
 Nada de un único `index.ts` con todo adentro — ese es justo el espagueti que quiero evitar, y es un error típico de alguien nuevo en Node (yo).
