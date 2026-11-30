@@ -15,7 +15,7 @@ from app.schemas.job_application import (
 )
 from app.services.application_status import ensure_valid_transition
 from app.services.exceptions import JobApplicationNotFoundError
-from app.services.ports import EventPublisher
+from app.services.ports import EventPublisher, UnitOfWork
 
 
 def build_application_created_event(
@@ -46,24 +46,35 @@ def build_status_changed_event(
     )
 
 
+def _found(application: JobApplication | None, application_id: int) -> JobApplication:
+    if application is None:
+        raise JobApplicationNotFoundError(application_id)
+    return application
+
+
 class JobApplicationService:
     """Job Application use cases. They always act on behalf of an Owner."""
 
-    def __init__(self, applications: JobApplicationRepository, publisher: EventPublisher) -> None:
+    def __init__(
+        self,
+        applications: JobApplicationRepository,
+        uow: UnitOfWork,
+        publisher: EventPublisher,
+    ) -> None:
         self._applications = applications
+        self._uow = uow
         self._publisher = publisher
 
     async def create(self, owner: User, data: JobApplicationCreate) -> JobApplication:
         application = await self._applications.create(owner_id=owner.id, **data.model_dump())
-        # Published after persisting: we don't announce something that wasn't saved.
+        await self._uow.commit()
+        # Published after committing: we don't announce something that could be rolled back.
         self._publisher.publish(build_application_created_event(application, owner))
         return application
 
     async def get(self, owner: User, application_id: int) -> JobApplication:
         application = await self._applications.get_for_owner(application_id, owner.id)
-        if application is None:
-            raise JobApplicationNotFoundError(application_id)
-        return application
+        return _found(application, application_id)
 
     async def list_applications(
         self, owner: User, filters: JobApplicationFilters
@@ -75,7 +86,12 @@ class JobApplicationService:
     async def update(
         self, owner: User, application_id: int, data: JobApplicationUpdate
     ) -> JobApplication:
-        application = await self.get(owner, application_id)
+        # Locked: a concurrent update waits here and then validates against the new Status,
+        # instead of both deciding from the same old one.
+        application = _found(
+            await self._applications.get_for_owner_for_update(application_id, owner.id),
+            application_id,
+        )
         # exclude_unset: only the fields present in the body (PATCH semantics).
         changes = data.model_dump(exclude_unset=True)
         # Taken before saving: the repository mutates `application` in place.
@@ -87,6 +103,7 @@ class JobApplicationService:
         if status_changed:
             ensure_valid_transition(previous_status, new_status)
         updated = await self._applications.update(application, changes)
+        await self._uow.commit()
         if status_changed:
             self._publisher.publish(build_status_changed_event(updated, owner, previous_status))
         return updated
@@ -94,3 +111,4 @@ class JobApplicationService:
     async def delete(self, owner: User, application_id: int) -> None:
         application = await self.get(owner, application_id)
         await self._applications.delete(application)
+        await self._uow.commit()

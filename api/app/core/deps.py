@@ -35,7 +35,9 @@ def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
         algorithm=settings.jwt_algorithm,
         expire_minutes=settings.access_token_expire_minutes,
     )
-    return AuthService(UserRepository(session), token_config)
+    # The session is both the repository's connection and the service's UnitOfWork: it has
+    # to be the SAME one, or the commit wouldn't include what the repository wrote.
+    return AuthService(UserRepository(session), session, token_config)
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
@@ -60,7 +62,7 @@ def get_job_application_service(
     session: SessionDep,
     publisher: Annotated[EventPublisher, Depends(get_event_publisher)],
 ) -> JobApplicationService:
-    return JobApplicationService(JobApplicationRepository(session), publisher)
+    return JobApplicationService(JobApplicationRepository(session), session, publisher)
 
 
 JobApplicationServiceDep = Annotated[JobApplicationService, Depends(get_job_application_service)]

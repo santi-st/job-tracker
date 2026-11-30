@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -13,6 +13,7 @@ from app.services.exceptions import (
     InvalidCredentialsError,
     NotAuthenticatedError,
 )
+from app.services.ports import UnitOfWork
 
 CONFIG = TokenConfig(
     secret="test-secret-with-enough-length-1234", algorithm="HS256", expire_minutes=30
@@ -28,12 +29,37 @@ def users() -> AsyncMock:
 
 
 @pytest.fixture
-def service(users: AsyncMock) -> AuthService:
-    return AuthService(users, CONFIG)
+def uow() -> AsyncMock:
+    return AsyncMock(spec=UnitOfWork)
+
+
+@pytest.fixture
+def service(users: AsyncMock, uow: AsyncMock) -> AuthService:
+    return AuthService(users, uow, CONFIG)
 
 
 async def make_user(user_id: int = 1, password: str = "s3cret-pass") -> User:
     return User(id=user_id, email="ana@example.com", hashed_password=await hash_password(password))
+
+
+async def test_register_commits_after_creating_the_user(service, users, uow):
+    calls = Mock()
+    calls.attach_mock(users, "users")
+    calls.attach_mock(uow, "uow")
+
+    await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))
+
+    names = [name for name, _, _ in calls.mock_calls]
+    assert names == ["users.get_by_email", "users.create", "uow.commit"]
+
+
+async def test_register_does_not_commit_a_duplicate(service, users, uow):
+    users.create.side_effect = DuplicateEntryError("email")
+
+    with pytest.raises(EmailAlreadyRegisteredError):
+        await service.register(UserCreate(email="ana@example.com", password="s3cret-pass"))
+
+    uow.commit.assert_not_awaited()
 
 
 async def test_register_stores_normalized_email(service, users):

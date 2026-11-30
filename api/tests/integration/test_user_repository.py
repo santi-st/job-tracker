@@ -46,6 +46,27 @@ async def test_session_stays_usable_after_a_duplicate_email(session):
     assert await repo.get_by_email("ana@example.com") == first
 
 
+async def test_create_leaves_the_commit_to_the_caller(session):
+    repo = UserRepository(session)
+    await repo.create(email="ana@example.com", hashed_password="hash", full_name=None)
+
+    await session.rollback()
+
+    assert await repo.get_by_email("ana@example.com") is None
+
+
+async def test_duplicate_email_keeps_the_rest_of_the_transaction(session):
+    repo = UserRepository(session)
+    await repo.create(email="ana@example.com", hashed_password="hash", full_name=None)
+    await session.commit()
+    pending = await repo.create(email="beto@example.com", hashed_password="hash", full_name=None)
+
+    with pytest.raises(DuplicateEntryError):
+        await repo.create(email="ana@example.com", hashed_password="other", full_name=None)
+
+    assert await repo.get_by_email("beto@example.com") == pending
+
+
 async def test_create_does_not_hide_other_integrity_errors(session):
     # A NOT NULL violation is a bug in our code, not a duplicate: it must not become a 409.
     with pytest.raises(IntegrityError):
