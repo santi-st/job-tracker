@@ -1,0 +1,33 @@
+"""Valid Status transitions of a Job Application (see CONTEXT.md)."""
+
+from app.models.job_application import ApplicationStatus
+from app.services.exceptions import InvalidStatusTransitionError
+
+_FINAL: frozenset[ApplicationStatus] = frozenset()
+
+ALLOWED_TRANSITIONS: dict[ApplicationStatus, frozenset[ApplicationStatus]] = {
+    ApplicationStatus.APPLIED: frozenset(
+        {ApplicationStatus.INTERVIEWING, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN}
+    ),
+    ApplicationStatus.INTERVIEWING: frozenset(
+        {ApplicationStatus.OFFER, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN}
+    ),
+    ApplicationStatus.OFFER: frozenset(
+        {ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN}
+    ),
+    # Final: a closed Job Application is never reopened; a new contact is a new one.
+    ApplicationStatus.ACCEPTED: _FINAL,
+    ApplicationStatus.REJECTED: _FINAL,
+    ApplicationStatus.WITHDRAWN: _FINAL,
+}
+
+
+def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) -> None:
+    """Raises InvalidStatusTransitionError if `current` can't go to `new`.
+
+    Staying in the same Status isn't a transition: callers only call this when the
+    Status actually changes (the service decides that, because it also decides
+    whether to publish `application.status_changed`).
+    """
+    if new not in ALLOWED_TRANSITIONS[current]:
+        raise InvalidStatusTransitionError(current, new)

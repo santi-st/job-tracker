@@ -18,6 +18,9 @@ _Avoid_: application (alone), process, search, opportunity
 The stage a Job Application is in. It's a closed set: `applied`, `interviewing`, `offer`, `accepted`, `rejected` (the company closed it), `withdrawn` (the User dropped out).
 _Avoid_: phase, stage
 
+**Status transition**:
+A change of a Job Application's Status. From `applied` it can go to `interviewing`, `rejected` or `withdrawn`; from `interviewing`, to `offer`, `rejected` or `withdrawn`; from `offer`, to `accepted`, `rejected` or `withdrawn`. `accepted`, `rejected` and `withdrawn` are final. Keeping the same Status isn't a transition, and a Job Application can be created in any Status.
+
 **Interview** (`Interview`):
 A scheduled meeting within a Job Application, at a specific date and time. A Job Application accumulates several, and they make up its history. If it's rescheduled, it's still the same Interview with a different date.
 _Avoid_: meeting, call

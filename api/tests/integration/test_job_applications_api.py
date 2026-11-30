@@ -45,6 +45,41 @@ async def test_patch_updates_only_sent_fields(client):
     assert response.json()["company"] == "Acme"
 
 
+async def test_patch_with_invalid_status_transition_returns_409(client):
+    headers = await register_and_login(client)
+    created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()
+
+    response = await client.patch(
+        f"/applications/{created['id']}", json={"status": "offer"}, headers=headers
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Cannot change status from applied to offer"}
+
+
+async def test_patch_publishes_status_changed_event_with_both_statuses(client, published_events):
+    # Integration on purpose: the real repository mutates the object it receives, so
+    # reading the previous status after saving would give the new one. A mock hides that.
+    headers = await register_and_login(client)
+    created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()
+
+    await client.patch(
+        f"/applications/{created['id']}", json={"status": "interviewing"}, headers=headers
+    )
+
+    event = published_events.events[-1]
+    assert event.model_dump(mode="json", include={"type", "data"}) == {
+        "type": "application.status_changed",
+        "data": {
+            "application_id": created["id"],
+            "company": "Acme",
+            "position": "Backend Engineer",
+            "from_status": "applied",
+            "to_status": "interviewing",
+        },
+    }
+
+
 async def test_delete_then_get_returns_404(client):
     headers = await register_and_login(client)
     created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()

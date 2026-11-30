@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/config/logger.ts';
 import type { NotificationService } from '../../src/services/notification.service.ts';
-import { makeEvent } from '../fixtures.ts';
+import { makeEvent, makeStatusChangedEvent } from '../fixtures.ts';
 
 const TOKEN = 'internal-token-for-tests';
 
@@ -62,6 +62,36 @@ describe('POST /notify', () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toBe('invalid_body');
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('accepts a status_changed event and passes it to the service', async () => {
+    const { app, notify } = makeApp();
+    const event = makeStatusChangedEvent();
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(event);
+
+    expect(response.status).toBe(202);
+    expect(notify).toHaveBeenCalledWith(event);
+  });
+
+  it.each(['from_status', 'to_status'])('rejects an unknown %s', async (field) => {
+    const { app, notify } = makeApp();
+    const event = makeStatusChangedEvent();
+    const invalid = { ...event, data: { ...event.data, [field]: 'ghosted' } };
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(invalid);
+
+    expect(response.status).toBe(400);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('rejects an event of an unknown type', async () => {
+    const { app } = makeApp();
+    const invalid = { ...makeEvent(), type: 'application.unknown' };
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(invalid);
+
+    expect(response.status).toBe(400);
   });
 
   it('rejects malformed JSON with 400', async () => {
