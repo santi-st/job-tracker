@@ -15,6 +15,7 @@ from app.services.exceptions import (
     InvalidCredentialsError,
     NotAuthenticatedError,
 )
+from app.services.ports import UnitOfWork
 
 
 def normalize_email(email: str) -> str:
@@ -23,8 +24,9 @@ def normalize_email(email: str) -> str:
 
 
 class AuthService:
-    def __init__(self, users: UserRepository, token_config: TokenConfig) -> None:
+    def __init__(self, users: UserRepository, uow: UnitOfWork, token_config: TokenConfig) -> None:
         self._users = users
+        self._uow = uow
         self._token_config = token_config
 
     async def register(self, data: UserCreate) -> User:
@@ -33,7 +35,7 @@ class AuthService:
         if await self._users.get_by_email(email) is not None:
             raise EmailAlreadyRegisteredError()
         try:
-            return await self._users.create(
+            user = await self._users.create(
                 email=email,
                 hashed_password=await hash_password(data.password),
                 full_name=data.full_name,
@@ -42,6 +44,8 @@ class AuthService:
             # Race: another request registered the same email between the check above
             # and the INSERT. The unique index is the real guarantee; the check is an optimization.
             raise EmailAlreadyRegisteredError() from exc
+        await self._uow.commit()
+        return user
 
     async def authenticate(self, email: str, password: str) -> str:
         """Validates credentials and returns an access token."""

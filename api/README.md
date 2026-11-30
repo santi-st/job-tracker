@@ -61,16 +61,20 @@ docker compose exec api radon cc app -s -a -nb
 app/
   routers/       Pure HTTP: validates with the schema, calls the service, returns the response
   schemas/       Pydantic input/output contracts (including the Event contract)
-  services/      Business logic, domain errors and ports (EventPublisher)
+  services/      Business logic, domain errors and ports (EventPublisher, UnitOfWork)
   repositories/  Data access with SQLAlchemy
   integrations/  Adapters to external systems: notifier client, BackgroundTasks publisher
   models/        SQLAlchemy models
   core/          Config, database, security, dependency wiring and domain-error-to-HTTP mapping
 ```
 
+### Who commits
+
+Repositories only `flush` (send the SQL). The service commits once per use case, through the `UnitOfWork` port, so all its writes are saved together or not at all ([ADR 0003](../docs/adr/0003-explicit-commit-in-services.md)). Forgetting the commit loses the changes silently: every new write use case needs a test in `tests/integration/test_unit_of_work.py`, where each request has its own connection.
+
 ### How an Event travels
 
-1. `JobApplicationService.create` persists the Job Application and calls `publisher.publish(event)`. The service doesn't know how it gets delivered.
+1. `JobApplicationService.create` saves the Job Application, commits and only then calls `publisher.publish(event)`. The service doesn't know how it gets delivered.
 2. In the real app, `publisher` is a `BackgroundTasksEventPublisher`: it schedules `NotifierClient.send` as a background task.
 3. FastAPI sends the `201` response and **then** runs the task, which does `POST /notify` to the notifier.
 4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-direct-http-api-to-notifier.md)).

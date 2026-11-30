@@ -19,12 +19,12 @@ class UserRepository:
     async def create(self, *, email: str, hashed_password: str, full_name: str | None) -> User:
         """Raises DuplicateEntryError if the email is already stored."""
         user = User(email=email, hashed_password=hashed_password, full_name=full_name)
-        self._session.add(user)
         try:
-            await self._session.commit()
+            # begin_nested = SAVEPOINT (Django's nested atomic()): if the INSERT fails, only
+            # this is undone, not whatever else the caller did in the transaction.
+            async with self._session.begin_nested():
+                self._session.add(user)
         except IntegrityError as exc:
-            # After a failed commit the session is unusable until it's rolled back.
-            await self._session.rollback()
             if is_unique_violation(exc):
                 # users has a single unique column (email), so the duplicate is the email.
                 raise DuplicateEntryError("email") from exc
