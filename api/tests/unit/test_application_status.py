@@ -1,8 +1,13 @@
 import pytest
 
+from app.core.errors import domain_error_handler
 from app.models.job_application import ApplicationStatus as S
-from app.services.application_status import ALLOWED_TRANSITIONS, ensure_valid_transition
-from app.services.exceptions import InvalidStatusTransitionError
+from app.services.application_status import (
+    ALLOWED_TRANSITIONS,
+    ensure_can_schedule_interview,
+    ensure_valid_transition,
+)
+from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
 
 # The cases are written by hand on purpose, NOT derived from ALLOWED_TRANSITIONS:
 # a test that reads the table to check the table would pass even if the table were wrong.
@@ -52,6 +57,23 @@ def test_final_statuses_cannot_change(final, new):
 def test_error_message_names_both_statuses():
     with pytest.raises(InvalidStatusTransitionError, match="from rejected to applied"):
         ensure_valid_transition(S.REJECTED, S.APPLIED)
+
+
+@pytest.mark.parametrize("status", [S.APPLIED, S.INTERVIEWING, S.OFFER])
+def test_interviews_can_be_scheduled_while_the_application_is_open(status):
+    ensure_can_schedule_interview(status)  # passes if it doesn't raise
+
+
+@pytest.mark.parametrize("status", FINAL)
+def test_interviews_cannot_be_scheduled_once_the_application_is_closed(status):
+    with pytest.raises(ApplicationClosedError, match=f"is {status}"):
+        ensure_can_schedule_interview(status)
+
+
+async def test_closed_application_is_a_conflict():
+    response = await domain_error_handler(None, ApplicationClosedError(S.REJECTED))
+
+    assert response.status_code == 409
 
 
 def test_every_status_has_an_entry():

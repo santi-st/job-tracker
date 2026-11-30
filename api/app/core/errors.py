@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.services.exceptions import (
+    ApplicationClosedError,
     DomainError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
@@ -17,6 +18,7 @@ from app.services.exceptions import (
 )
 
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
+    ApplicationClosedError: status.HTTP_409_CONFLICT,
     EmailAlreadyRegisteredError: status.HTTP_409_CONFLICT,
     InvalidStatusTransitionError: status.HTTP_409_CONFLICT,
     InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,

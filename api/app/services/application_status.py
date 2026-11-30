@@ -1,7 +1,7 @@
 """Valid Status transitions of a Job Application (see CONTEXT.md)."""
 
 from app.models.job_application import ApplicationStatus
-from app.services.exceptions import InvalidStatusTransitionError
+from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
 
 _FINAL: frozenset[ApplicationStatus] = frozenset()
 
@@ -31,3 +31,11 @@ def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) 
     """
     if new not in ALLOWED_TRANSITIONS[current]:
         raise InvalidStatusTransitionError(current, new)
+
+
+def ensure_can_schedule_interview(status: ApplicationStatus) -> None:
+    """Raises ApplicationClosedError if the Job Application is in a final Status."""
+    # Final = nowhere left to go. Derived from the table, so the list of final Statuses
+    # isn't written twice.
+    if not ALLOWED_TRANSITIONS[status]:
+        raise ApplicationClosedError(status)
