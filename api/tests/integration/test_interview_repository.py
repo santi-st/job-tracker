@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import func, select
 
-from app.models.interview import Interview
+from app.models.interview import Interview, InterviewStatus
 from app.models.job_application import ApplicationStatus
 from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
@@ -43,7 +43,7 @@ async def create_application(session, owner):
 
 
 async def add_interview(session, application, *, days=0, **fields):
-    # Straight through the session: the repository has no `create` yet.
+    # Straight through the session, to set any field and not depend on `repo.create`.
     interview = Interview(
         application_id=application.id, scheduled_at=BASE_DATE + timedelta(days=days), **fields
     )
@@ -105,6 +105,82 @@ async def test_list_for_application_is_empty_for_other_users(repo, session, stra
     await add_interview(session, application)
 
     assert await repo.list_for_application(application.id, stranger.id) == []
+
+
+async def test_create_assigns_id_and_timestamps(repo, application):
+    interview = await repo.create(application_id=application.id, scheduled_at=BASE_DATE)
+
+    assert interview.id is not None
+    assert interview.created_at is not None
+    assert interview.updated_at is not None
+
+
+async def test_create_starts_as_scheduled(repo, application):
+    interview = await repo.create(application_id=application.id, scheduled_at=BASE_DATE)
+
+    assert interview.status == InterviewStatus.SCHEDULED
+
+
+async def test_create_belongs_to_the_given_application(repo, owner, application):
+    interview = await repo.create(application_id=application.id, scheduled_at=BASE_DATE)
+
+    assert await repo.list_for_application(application.id, owner.id) == [interview]
+
+
+async def test_create_keeps_the_exact_instant(repo, session, application):
+    buenos_aires = timezone(timedelta(hours=-3))
+    interview = await repo.create(
+        application_id=application.id,
+        scheduled_at=datetime(2026, 12, 1, 15, 0, tzinfo=buenos_aires),
+    )
+
+    # A column query reads from the database, not from the object in memory.
+    stored = await session.scalar(
+        select(Interview.scheduled_at).where(Interview.id == interview.id)
+    )
+    assert stored == datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
+
+
+async def test_update_changes_only_given_fields(repo, session, application):
+    interview = await add_interview(session, application, status=InterviewStatus.COMPLETED)
+    new_date = BASE_DATE + timedelta(days=7)
+
+    await repo.update(interview, {"scheduled_at": new_date})
+
+    row = await session.execute(
+        select(Interview.scheduled_at, Interview.status).where(Interview.id == interview.id)
+    )
+    assert row.one() == (new_date, InterviewStatus.COMPLETED)
+
+
+async def test_update_returns_the_interview_fully_loaded(repo, session, application):
+    interview = await add_interview(session, application)
+
+    updated = await repo.update(interview, {"status": InterviewStatus.CANCELLED})
+
+    # `updated_at` is set by Postgres: without the refresh, reading it would need a query.
+    assert updated.updated_at is not None
+
+
+async def test_create_leaves_the_commit_to_the_caller(repo, session, owner, application):
+    application_id, owner_id = application.id, owner.id
+    await session.commit()
+    await repo.create(application_id=application_id, scheduled_at=BASE_DATE)
+
+    await session.rollback()
+
+    assert await repo.list_for_application(application_id, owner_id) == []
+
+
+async def test_update_leaves_the_commit_to_the_caller(repo, session, application):
+    interview = await add_interview(session, application)
+    await session.commit()
+    await repo.update(interview, {"status": InterviewStatus.CANCELLED})
+
+    await session.rollback()
+
+    await session.refresh(interview)
+    assert interview.status == InterviewStatus.SCHEDULED
 
 
 async def test_deleting_an_application_deletes_its_interviews(session, application):

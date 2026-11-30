@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,3 +32,17 @@ class InterviewRepository:
             .order_by(Interview.scheduled_at, Interview.id)
         )
         return list(await self._session.scalars(stmt))
+
+    async def create(self, *, application_id: int, scheduled_at: datetime) -> Interview:
+        interview = Interview(application_id=application_id, scheduled_at=scheduled_at)
+        self._session.add(interview)
+        await self._session.flush()
+        await self._session.refresh(interview)
+        return interview
+
+    async def update(self, interview: Interview, changes: dict[str, Any]) -> Interview:
+        for field, value in changes.items():
+            setattr(interview, field, value)
+        await self._session.flush()
+        await self._session.refresh(interview)
+        return interview
