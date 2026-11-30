@@ -47,7 +47,10 @@ services:
 
   notifier:
     build: ./notifier
-    command: node --watch src/index.ts
+    # nodemon with polling (nodemon.json): `node --watch` relies on file events, and a
+    # bind mount from Windows doesn't produce any. Called directly instead of through
+    # `npm run dev` so SIGTERM doesn't depend on npm forwarding it.
+    command: node_modules/.bin/nodemon
     # tini as PID 1: forwards SIGTERM to Node and reaps zombie processes.
     init: true
     environment:

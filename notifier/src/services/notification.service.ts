@@ -26,6 +26,11 @@ export function renderMessage(event: NotificationEvent): Message {
         subject: `New job application: ${event.data.company}`,
         body: `You applied for ${event.data.position} at ${event.data.company}.`,
       };
+    case 'application.status_changed':
+      return {
+        subject: `Job application updated: ${event.data.company}`,
+        body: `${event.data.position} at ${event.data.company} went from ${event.data.from_status} to ${event.data.to_status}.`,
+      };
   }
 }
 

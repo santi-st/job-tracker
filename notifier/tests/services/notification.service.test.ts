@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../src/config/logger.ts';
 import { createNotificationService, renderMessage } from '../../src/services/notification.service.ts';
-import { makeEvent } from '../fixtures.ts';
+import { makeEvent, makeStatusChangedEvent } from '../fixtures.ts';
 
 function makeService() {
   // Logger mock: we only care about `info`, the rest of the Logger isn't used.
@@ -20,6 +20,13 @@ describe('renderMessage', () => {
 
     expect(message.subject).toBe('New job application: Acme');
     expect(message.body).toContain('Backend Engineer at Acme');
+  });
+
+  it('mentions both statuses for application.status_changed', () => {
+    const message = renderMessage(makeStatusChangedEvent());
+
+    expect(message.subject).toBe('Job application updated: Acme');
+    expect(message.body).toBe('Backend Engineer at Acme went from interviewing to offer.');
   });
 });
 

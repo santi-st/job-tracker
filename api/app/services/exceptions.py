@@ -26,3 +26,8 @@ class JobApplicationNotFoundError(DomainError):
     # for them, it doesn't exist (404 instead of 403, so its existence isn't leaked).
     def __init__(self, application_id: int) -> None:
         super().__init__(f"Job application {application_id} not found")
+
+
+class InvalidStatusTransitionError(DomainError):
+    def __init__(self, current: str, new: str) -> None:
+        super().__init__(f"Cannot change status from {current} to {new}")

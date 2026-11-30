@@ -1,12 +1,19 @@
-from app.models.job_application import JobApplication
+from app.models.job_application import ApplicationStatus, JobApplication
 from app.models.user import User
 from app.repositories.job_application_repository import JobApplicationRepository
-from app.schemas.events import ApplicationCreatedData, ApplicationCreatedEvent, Recipient
+from app.schemas.events import (
+    ApplicationCreatedData,
+    ApplicationCreatedEvent,
+    ApplicationStatusChangedData,
+    ApplicationStatusChangedEvent,
+    Recipient,
+)
 from app.schemas.job_application import (
     JobApplicationCreate,
     JobApplicationFilters,
     JobApplicationUpdate,
 )
+from app.services.application_status import ensure_valid_transition
 from app.services.exceptions import JobApplicationNotFoundError
 from app.services.ports import EventPublisher
 
@@ -20,6 +27,21 @@ def build_application_created_event(
             application_id=application.id,
             company=application.company,
             position=application.position,
+        ),
+    )
+
+
+def build_status_changed_event(
+    application: JobApplication, owner: User, previous_status: ApplicationStatus
+) -> ApplicationStatusChangedEvent:
+    return ApplicationStatusChangedEvent(
+        recipient=Recipient(email=owner.email),
+        data=ApplicationStatusChangedData(
+            application_id=application.id,
+            company=application.company,
+            position=application.position,
+            from_status=previous_status,
+            to_status=application.status,
         ),
     )
 
@@ -55,7 +77,19 @@ class JobApplicationService:
     ) -> JobApplication:
         application = await self.get(owner, application_id)
         # exclude_unset: only the fields present in the body (PATCH semantics).
-        return await self._applications.update(application, data.model_dump(exclude_unset=True))
+        changes = data.model_dump(exclude_unset=True)
+        # Taken before saving: the repository mutates `application` in place.
+        previous_status = application.status
+        # No Status in the body means it stays as it is.
+        new_status = changes.get("status", previous_status)
+        status_changed = new_status != previous_status
+
+        if status_changed:
+            ensure_valid_transition(previous_status, new_status)
+        updated = await self._applications.update(application, changes)
+        if status_changed:
+            self._publisher.publish(build_status_changed_event(updated, owner, previous_status))
+        return updated
 
     async def delete(self, owner: User, application_id: int) -> None:
         application = await self.get(owner, application_id)

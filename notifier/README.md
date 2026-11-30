@@ -38,6 +38,13 @@ docker compose exec notifier npm run lint             # ESLint (includes complex
 
 If you change dependencies in `package.json`, rebuild the image: `docker compose up --build notifier`. `node_modules` lives in an anonymous volume, not on your disk. To stop compose from reusing the old volume, use `docker compose up --build --renew-anon-volumes notifier`.
 
+## Reloading on changes
+
+In Compose the service runs under `nodemon`, which restarts Node when something in `src/` changes. It is configured in `nodemon.json`:
+
+- `legacyWatch` checks the files every `pollingInterval` ms instead of waiting for file events. With Docker Desktop on Windows, the bind mount doesn't produce those events, so `node --watch` never restarts.
+- `signal: SIGTERM` triggers the same graceful shutdown as `docker compose stop` (nodemon's default is `SIGUSR2`, which `src/index.ts` doesn't handle).
+
 ## TypeScript without compiling
 
 Node 24 runs `.ts` files directly: it strips the type annotations before running the code (*type stripping*). That's why there's no `dist/` folder and no build step. Two consequences:
