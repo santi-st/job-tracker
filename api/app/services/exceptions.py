@@ -28,6 +28,11 @@ class JobApplicationNotFoundError(DomainError):
         super().__init__(f"Job application {application_id} not found")
 
 
+class ApplicationClosedError(DomainError):
+    def __init__(self, status: str) -> None:
+        super().__init__(f"Cannot schedule an interview: the job application is {status}")
+
+
 class InvalidStatusTransitionError(DomainError):
     def __init__(self, current: str, new: str) -> None:
         super().__init__(f"Cannot change status from {current} to {new}")
