@@ -16,9 +16,11 @@ from app.core.security import TokenConfig
 from app.integrations.event_publisher import BackgroundTasksEventPublisher
 from app.integrations.notifier_client import NotifierClient
 from app.models.user import User
+from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
 from app.services.ports import EventPublisher
 
@@ -66,6 +68,20 @@ def get_job_application_service(
 
 
 JobApplicationServiceDep = Annotated[JobApplicationService, Depends(get_job_application_service)]
+
+
+def get_interview_service(
+    session: SessionDep,
+    publisher: Annotated[EventPublisher, Depends(get_event_publisher)],
+) -> InterviewService:
+    # Both repositories and the UnitOfWork share the session: that's what makes a single
+    # commit cover the Interview and the Job Application.
+    return InterviewService(
+        InterviewRepository(session), JobApplicationRepository(session), session, publisher
+    )
+
+
+InterviewServiceDep = Annotated[InterviewService, Depends(get_interview_service)]
 
 
 async def get_current_user(

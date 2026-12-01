@@ -6,6 +6,8 @@ production, and data is really committed (and deleted afterwards).
 """
 
 import asyncio
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -16,12 +18,16 @@ from sqlalchemy.pool import NullPool
 from app.core.database import get_session
 from app.main import app
 from app.models import ApplicationStatus, JobApplication, User
+from app.models.interview import Interview, InterviewStatus
+from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.interview import InterviewCreate, InterviewUpdate
 from app.schemas.job_application import JobApplicationUpdate
-from app.services.exceptions import InvalidStatusTransitionError
+from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
+from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
-from tests.integration.conftest import _test_database_url, register_and_login
+from tests.integration.conftest import FakeEventPublisher, _test_database_url, register_and_login
 
 NEW_APPLICATION = {"company": "Acme", "position": "Backend Engineer"}
 TIMEOUT_SECONDS = 5
@@ -167,3 +173,169 @@ async def test_concurrent_transitions_are_validated_one_after_the_other(sessions
             await first
             with pytest.raises(InvalidStatusTransitionError):
                 await second
+
+
+# --- Interviews ---
+
+DATE = datetime(2026, 12, 10, 18, 0, tzinfo=UTC)
+NEW_INTERVIEW = InterviewCreate(scheduled_at=DATE)
+
+
+def make_interview_service(session, uow=None, publisher=None) -> InterviewService:
+    return InterviewService(
+        InterviewRepository(session),
+        JobApplicationRepository(session),
+        uow or session,
+        publisher or NullPublisher(),
+    )
+
+
+@pytest.fixture
+async def application(sessions):
+    async with sessions() as setup:
+        owner = await UserRepository(setup).create(
+            email="ana@example.com", hashed_password="hash", full_name=None
+        )
+        application = await JobApplicationRepository(setup).create(
+            owner_id=owner.id, company="Acme", position="Dev", status=ApplicationStatus.APPLIED
+        )
+        await setup.commit()
+    return SimpleNamespace(id=application.id, owner=owner)
+
+
+async def stored(sessions, *columns):
+    async with sessions() as other:
+        return (await other.execute(select(*columns))).all()
+
+
+async def run_second_while_first_is_committing(sessions, paused, first, second):
+    """Returns what each one returned or raised. `second` starts with `first` uncommitted."""
+    async with asyncio.timeout(TIMEOUT_SECONDS):
+        first_task = asyncio.create_task(first)
+        await paused.reached.wait()
+        second_task = asyncio.create_task(second)
+        await wait_until_a_connection_is_blocked(sessions)
+        paused.release.set()
+        return await asyncio.gather(first_task, second_task, return_exceptions=True)
+
+
+async def test_scheduling_saves_the_interview_and_the_status_together(sessions, application):
+    async with sessions() as session:
+        await make_interview_service(session).create(
+            application.owner, application.id, NEW_INTERVIEW
+        )
+
+    assert await stored(sessions, Interview.scheduled_at) == [(DATE,)]
+    assert await stored(sessions, JobApplication.status) == [(ApplicationStatus.INTERVIEWING,)]
+
+
+async def test_scheduling_saves_nothing_if_it_fails_before_the_commit(sessions, application):
+    class FailingUnitOfWork:
+        async def commit(self) -> None:
+            raise RuntimeError("database down")
+
+    with pytest.raises(RuntimeError):
+        async with sessions() as session:
+            await make_interview_service(session, FailingUnitOfWork()).create(
+                application.owner, application.id, NEW_INTERVIEW
+            )
+
+    assert await stored(sessions, Interview.id) == []
+    assert await stored(sessions, JobApplication.status) == [(ApplicationStatus.APPLIED,)]
+
+
+async def test_updated_interview_is_visible_to_other_connections(sessions, application):
+    async with sessions() as session:
+        service = make_interview_service(session)
+        interview = await service.create(application.owner, application.id, NEW_INTERVIEW)
+        await service.update(
+            application.owner,
+            application.id,
+            interview.id,
+            InterviewUpdate(status=InterviewStatus.COMPLETED),
+        )
+
+    assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
+
+
+async def test_interview_requests_are_visible_to_other_connections(real_client, sessions):
+    # Through HTTP: checks that deps.py gives the service the session that really commits.
+    headers = await register_and_login(real_client)
+    application_id = await create_application(real_client, headers)
+    url = f"/applications/{application_id}/interviews"
+
+    created = await real_client.post(url, json={"scheduled_at": DATE.isoformat()}, headers=headers)
+    await real_client.patch(
+        f"{url}/{created.json()['id']}", json={"status": "completed"}, headers=headers
+    )
+
+    assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
+
+
+async def test_cannot_schedule_in_an_application_that_is_being_closed(sessions, application):
+    async with sessions() as session_a, sessions() as session_b:
+        paused = PausedUnitOfWork(session_a)
+        _, second = await run_second_while_first_is_committing(
+            sessions,
+            paused,
+            make_service(session_a, paused).update(
+                application.owner,
+                application.id,
+                JobApplicationUpdate(status=ApplicationStatus.REJECTED),
+            ),
+            make_interview_service(session_b).create(
+                application.owner, application.id, NEW_INTERVIEW
+            ),
+        )
+
+    assert isinstance(second, ApplicationClosedError)
+    assert await stored(sessions, Interview.id) == []
+
+
+async def test_concurrent_first_interviews_announce_the_status_change_once(sessions, application):
+    publisher = FakeEventPublisher()
+    async with sessions() as session_a, sessions() as session_b:
+        paused = PausedUnitOfWork(session_a)
+        results = await run_second_while_first_is_committing(
+            sessions,
+            paused,
+            make_interview_service(session_a, paused, publisher).create(
+                application.owner, application.id, NEW_INTERVIEW
+            ),
+            make_interview_service(session_b, publisher=publisher).create(
+                application.owner, application.id, NEW_INTERVIEW
+            ),
+        )
+
+    assert [type(result) for result in results] == [Interview, Interview]
+    assert len(publisher.events) == 1
+
+
+async def test_concurrent_interview_changes_are_validated_one_after_the_other(
+    sessions, application
+):
+    # Both start from `scheduled`. Whoever arrives second must see `completed`.
+    async with sessions() as setup:
+        interview = await make_interview_service(setup).create(
+            application.owner, application.id, NEW_INTERVIEW
+        )
+
+    def change_to(status):
+        return (
+            application.owner,
+            application.id,
+            interview.id,
+            InterviewUpdate(status=status),
+        )
+
+    async with sessions() as session_a, sessions() as session_b:
+        paused = PausedUnitOfWork(session_a)
+        _, second = await run_second_while_first_is_committing(
+            sessions,
+            paused,
+            make_interview_service(session_a, paused).update(*change_to(InterviewStatus.COMPLETED)),
+            make_interview_service(session_b).update(*change_to(InterviewStatus.CANCELLED)),
+        )
+
+    assert isinstance(second, InvalidStatusTransitionError)
+    assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]

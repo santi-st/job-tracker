@@ -46,7 +46,9 @@ def build_status_changed_event(
     )
 
 
-def _found(application: JobApplication | None, application_id: int) -> JobApplication:
+def ensure_application_found(
+    application: JobApplication | None, application_id: int
+) -> JobApplication:
     if application is None:
         raise JobApplicationNotFoundError(application_id)
     return application
@@ -74,7 +76,7 @@ class JobApplicationService:
 
     async def get(self, owner: User, application_id: int) -> JobApplication:
         application = await self._applications.get_for_owner(application_id, owner.id)
-        return _found(application, application_id)
+        return ensure_application_found(application, application_id)
 
     async def list_applications(
         self, owner: User, filters: JobApplicationFilters
@@ -88,7 +90,7 @@ class JobApplicationService:
     ) -> JobApplication:
         # Locked: a concurrent update waits here and then validates against the new Status,
         # instead of both deciding from the same old one.
-        application = _found(
+        application = ensure_application_found(
             await self._applications.get_for_owner_for_update(application_id, owner.id),
             application_id,
         )

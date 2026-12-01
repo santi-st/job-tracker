@@ -25,8 +25,14 @@ A change of a Job Application's Status. From `applied` it can go to `interviewin
 A scheduled meeting within a Job Application, at a specific date and time. A Job Application accumulates several, and they make up its history. If it's rescheduled, it's still the same Interview with a different date.
 _Avoid_: meeting, call
 
+**Scheduling an Interview**:
+Adding an Interview to a Job Application that isn't in a final Status. If the Job Application was in `applied`, it moves to `interviewing`; cancelling the Interview later doesn't move it back. The date may be in the past, to record an Interview that already took place.
+
 **Interview status** (`InterviewStatus`):
-`scheduled`, `completed` or `cancelled`. A date in the past doesn't imply the Interview took place.
+`scheduled`, `completed` or `cancelled`. A date in the past doesn't imply the Interview took place. From `scheduled` it can go to `completed` or `cancelled`, and both can go back to `scheduled`, but not turn into each other. Once the Job Application is in a final Status, an Interview can't go back to `scheduled`.
+
+**Rescheduling** (an Interview):
+Changing its date. Only an Interview that is `scheduled` after the change can be rescheduled, and only while its Job Application isn't in a final Status. The same instant in another time zone isn't a new date.
 
 **Next interview** (`next_interview`):
 The nearest upcoming `scheduled` Interview of a Job Application. It's derived from the history, not stored separately.
