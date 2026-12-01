@@ -33,6 +33,17 @@ class ApplicationClosedError(DomainError):
         super().__init__(f"Cannot schedule an interview: the job application is {status}")
 
 
+class InterviewNotFoundError(DomainError):
+    # Same as JobApplicationNotFoundError: someone else's Interview doesn't exist for you.
+    def __init__(self, interview_id: int) -> None:
+        super().__init__(f"Interview {interview_id} not found")
+
+
+class InterviewNotScheduledError(DomainError):
+    def __init__(self, status: str) -> None:
+        super().__init__(f"Cannot reschedule an interview that is {status}")
+
+
 class InvalidStatusTransitionError(DomainError):
     def __init__(self, current: str, new: str) -> None:
         super().__init__(f"Cannot change status from {current} to {new}")

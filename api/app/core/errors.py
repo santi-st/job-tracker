@@ -11,6 +11,8 @@ from app.services.exceptions import (
     ApplicationClosedError,
     DomainError,
     EmailAlreadyRegisteredError,
+    InterviewNotFoundError,
+    InterviewNotScheduledError,
     InvalidCredentialsError,
     InvalidStatusTransitionError,
     JobApplicationNotFoundError,
@@ -20,9 +22,11 @@ from app.services.exceptions import (
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
     ApplicationClosedError: status.HTTP_409_CONFLICT,
     EmailAlreadyRegisteredError: status.HTTP_409_CONFLICT,
+    InterviewNotScheduledError: status.HTTP_409_CONFLICT,
     InvalidStatusTransitionError: status.HTTP_409_CONFLICT,
     InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,
     NotAuthenticatedError: status.HTTP_401_UNAUTHORIZED,
+    InterviewNotFoundError: status.HTTP_404_NOT_FOUND,
     JobApplicationNotFoundError: status.HTTP_404_NOT_FOUND,
 }
 

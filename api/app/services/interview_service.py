@@ -1,0 +1,93 @@
+from app.models.interview import Interview
+from app.models.job_application import ApplicationStatus, JobApplication
+from app.models.user import User
+from app.repositories.interview_repository import InterviewRepository
+from app.repositories.job_application_repository import JobApplicationRepository
+from app.schemas.interview import InterviewCreate, InterviewUpdate
+from app.services.application_status import ensure_can_schedule_interview
+from app.services.exceptions import InterviewNotFoundError
+from app.services.interview_status import InterviewState, ensure_can_update_interview
+from app.services.job_application_service import (
+    build_status_changed_event,
+    ensure_application_found,
+)
+from app.services.ports import EventPublisher, UnitOfWork
+
+
+class InterviewService:
+    """Interview use cases. They always act on behalf of an Owner.
+
+    Uses the Job Application REPOSITORY and not JobApplicationService: that service
+    commits on its own, and each use case here has to be a single commit.
+    """
+
+    def __init__(
+        self,
+        interviews: InterviewRepository,
+        applications: JobApplicationRepository,
+        uow: UnitOfWork,
+        publisher: EventPublisher,
+    ) -> None:
+        self._interviews = interviews
+        self._applications = applications
+        self._uow = uow
+        self._publisher = publisher
+
+    async def create(self, owner: User, application_id: int, data: InterviewCreate) -> Interview:
+        application = await self._lock_application(owner, application_id)
+        ensure_can_schedule_interview(application.status)
+        # Taken before saving: the repository mutates `application` in place.
+        previous_status = application.status
+        # The first Interview is what starts the interviewing phase.
+        starts_interviewing = previous_status is ApplicationStatus.APPLIED
+
+        interview = await self._interviews.create(
+            application_id=application_id, scheduled_at=data.scheduled_at
+        )
+        if starts_interviewing:
+            await self._applications.update(application, {"status": ApplicationStatus.INTERVIEWING})
+        await self._uow.commit()
+        if starts_interviewing:
+            self._publisher.publish(build_status_changed_event(application, owner, previous_status))
+        return interview
+
+    async def get(self, owner: User, application_id: int, interview_id: int) -> Interview:
+        interview = await self._interviews.get_for_owner(interview_id, owner.id)
+        # One from another Job Application of the same Owner isn't under this URL either.
+        if interview is None or interview.application_id != application_id:
+            raise InterviewNotFoundError(interview_id)
+        return interview
+
+    async def list_for_application(self, owner: User, application_id: int) -> list[Interview]:
+        # Without this check, a foreign Job Application would look like one without Interviews.
+        ensure_application_found(
+            await self._applications.get_for_owner(application_id, owner.id), application_id
+        )
+        return await self._interviews.list_for_application(application_id, owner.id)
+
+    async def update(
+        self, owner: User, application_id: int, interview_id: int, data: InterviewUpdate
+    ) -> Interview:
+        application = await self._lock_application(owner, application_id)
+        # Read AFTER the lock: before it, another request could still be changing it.
+        interview = await self.get(owner, application_id, interview_id)
+        changes = data.model_dump(exclude_unset=True)
+        ensure_can_update_interview(
+            application_status=application.status,
+            current=InterviewState(interview.status, interview.scheduled_at),
+            new=InterviewState(
+                changes.get("status", interview.status),
+                changes.get("scheduled_at", interview.scheduled_at),
+            ),
+        )
+        updated = await self._interviews.update(interview, changes)
+        await self._uow.commit()
+        return updated
+
+    async def _lock_application(self, owner: User, application_id: int) -> JobApplication:
+        # Every write locks the Job Application, even those that only touch an Interview:
+        # everyone queues on the same row, so the rules are never checked against stale data.
+        return ensure_application_found(
+            await self._applications.get_for_owner_for_update(application_id, owner.id),
+            application_id,
+        )
