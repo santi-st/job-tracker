@@ -1,5 +1,10 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from app.models.interview import Interview
 from app.models.job_application import ApplicationStatus, JobApplication
 from app.models.user import User
+from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
 from app.schemas.events import (
     ApplicationCreatedData,
@@ -13,9 +18,17 @@ from app.schemas.job_application import (
     JobApplicationFilters,
     JobApplicationUpdate,
 )
-from app.services.application_status import ensure_valid_transition
+from app.services.application_status import ensure_valid_transition, is_final
 from app.services.exceptions import JobApplicationNotFoundError
-from app.services.ports import EventPublisher, UnitOfWork
+from app.services.ports import Clock, EventPublisher, UnitOfWork
+
+
+@dataclass(frozen=True)
+class JobApplicationDetails:
+    """A Job Application plus what is derived from its Interviews instead of stored."""
+
+    application: JobApplication
+    next_interview: Interview | None
 
 
 def build_application_created_event(
@@ -60,34 +73,39 @@ class JobApplicationService:
     def __init__(
         self,
         applications: JobApplicationRepository,
+        interviews: InterviewRepository,
         uow: UnitOfWork,
         publisher: EventPublisher,
+        clock: Clock,
     ) -> None:
         self._applications = applications
+        self._interviews = interviews
         self._uow = uow
         self._publisher = publisher
+        self._clock = clock
 
-    async def create(self, owner: User, data: JobApplicationCreate) -> JobApplication:
+    async def create(self, owner: User, data: JobApplicationCreate) -> JobApplicationDetails:
         application = await self._applications.create(owner_id=owner.id, **data.model_dump())
         await self._uow.commit()
         # Published after committing: we don't announce something that could be rolled back.
         self._publisher.publish(build_application_created_event(application, owner))
-        return application
+        # It was just created, so it can't have Interviews: no need to look for them.
+        return JobApplicationDetails(application, next_interview=None)
 
-    async def get(self, owner: User, application_id: int) -> JobApplication:
-        application = await self._applications.get_for_owner(application_id, owner.id)
-        return ensure_application_found(application, application_id)
+    async def get(self, owner: User, application_id: int) -> JobApplicationDetails:
+        return await self._with_details(owner, await self._get_owned(owner, application_id))
 
     async def list_applications(
         self, owner: User, filters: JobApplicationFilters
-    ) -> list[JobApplication]:
-        return await self._applications.list_for_owner(
+    ) -> list[JobApplicationDetails]:
+        applications = await self._applications.list_for_owner(
             owner.id, status=filters.status, limit=filters.limit, offset=filters.offset
         )
+        return await self._list_with_details(owner, applications)
 
     async def update(
         self, owner: User, application_id: int, data: JobApplicationUpdate
-    ) -> JobApplication:
+    ) -> JobApplicationDetails:
         # Locked: a concurrent update waits here and then validates against the new Status,
         # instead of both deciding from the same old one.
         application = ensure_application_found(
@@ -105,12 +123,36 @@ class JobApplicationService:
         if status_changed:
             ensure_valid_transition(previous_status, new_status)
         updated = await self._applications.update(application, changes)
+        # Read before committing: if it failed afterwards, the change would be saved but the
+        # client would get an error and the Event would never be published.
+        details = await self._with_details(owner, updated)
         await self._uow.commit()
         if status_changed:
             self._publisher.publish(build_status_changed_event(updated, owner, previous_status))
-        return updated
+        return details
 
     async def delete(self, owner: User, application_id: int) -> None:
-        application = await self.get(owner, application_id)
+        application = await self._get_owned(owner, application_id)
         await self._applications.delete(application)
         await self._uow.commit()
+
+    async def _get_owned(self, owner: User, application_id: int) -> JobApplication:
+        application = await self._applications.get_for_owner(application_id, owner.id)
+        return ensure_application_found(application, application_id)
+
+    async def _with_details(
+        self, owner: User, application: JobApplication
+    ) -> JobApplicationDetails:
+        [details] = await self._list_with_details(owner, [application])
+        return details
+
+    async def _list_with_details(
+        self, owner: User, applications: Sequence[JobApplication]
+    ) -> list[JobApplicationDetails]:
+        # A closed Job Application has no next Interview, even if nobody cancelled it.
+        open_ids = [item.id for item in applications if not is_final(item.status)]
+        # One query for all of them, not one per Job Application (N+1).
+        next_interviews = await self._interviews.next_by_application(
+            open_ids, owner.id, self._clock.now()
+        )
+        return [JobApplicationDetails(item, next_interviews.get(item.id)) for item in applications]

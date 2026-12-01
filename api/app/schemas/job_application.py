@@ -12,7 +12,9 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.job_application import ApplicationStatus
+from app.models.interview import Interview
+from app.models.job_application import ApplicationStatus, JobApplication
+from app.schemas.interview import InterviewRead
 
 _http_url = TypeAdapter(HttpUrl)
 
@@ -65,7 +67,7 @@ class JobApplicationFilters(BaseModel):
     offset: int = Field(default=0, ge=0)
 
 
-class JobApplicationRead(BaseModel):
+class _StoredFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -75,3 +77,15 @@ class JobApplicationRead(BaseModel):
     job_url: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class JobApplicationRead(_StoredFields):
+    next_interview: InterviewRead | None
+
+    @classmethod
+    def build(cls, application: JobApplication, next_interview: Interview | None) -> Self:
+        stored = _StoredFields.model_validate(application).model_dump()
+        return cls(
+            **stored,
+            next_interview=next_interview and InterviewRead.model_validate(next_interview),
+        )
