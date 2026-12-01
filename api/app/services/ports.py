@@ -1,6 +1,7 @@
 """Ports: interfaces the services need and the infrastructure implements. The service
 decides WHAT to do (publish an Event, confirm the changes); the adapter decides HOW."""
 
+from datetime import datetime
 from typing import Protocol
 
 from app.schemas.events import Event
@@ -21,4 +22,10 @@ class UnitOfWork(Protocol):
 class EventPublisher(Protocol):
     def publish(self, event: Event) -> None:
         """Publishes an Event. Doesn't block or fail because of delivery problems."""
+        ...
+
+
+class Clock(Protocol):
+    def now(self) -> datetime:
+        """The current time, always with time zone."""
         ...

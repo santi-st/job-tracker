@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.models.interview import Interview, InterviewStatus
 from app.models.job_application import ApplicationStatus
@@ -191,3 +191,114 @@ async def test_deleting_an_application_deletes_its_interviews(session, applicati
 
     count = select(func.count()).select_from(Interview).where(Interview.id == interview_id)
     assert await session.scalar(count) == 0
+
+
+# --- next_by_application. "Now" is BASE_DATE: `days` is how far from it each one is. ---
+
+
+async def test_next_is_the_nearest_upcoming_interview(repo, session, owner, application):
+    # Neither the first nor the last inserted, so insertion order can't decide the result.
+    await add_interview(session, application, days=5)
+    nearest = await add_interview(session, application, days=1)
+    await add_interview(session, application, days=10)
+
+    result = await repo.next_by_application([application.id], owner.id, BASE_DATE)
+
+    assert result == {application.id: nearest}
+
+
+async def test_next_skips_past_interviews(repo, session, owner, application):
+    await add_interview(session, application, days=-1)
+    upcoming = await add_interview(session, application, days=3)
+
+    result = await repo.next_by_application([application.id], owner.id, BASE_DATE)
+
+    assert result == {application.id: upcoming}
+
+
+async def test_next_includes_an_interview_that_starts_right_now(repo, session, owner, application):
+    starting = await add_interview(session, application)
+
+    result = await repo.next_by_application([application.id], owner.id, BASE_DATE)
+
+    assert result == {application.id: starting}
+
+
+async def test_next_excludes_an_interview_that_already_started(repo, session, owner, application):
+    await add_interview(session, application)
+
+    now = BASE_DATE + timedelta(microseconds=1)
+
+    assert await repo.next_by_application([application.id], owner.id, now) == {}
+
+
+@pytest.mark.parametrize("status", [InterviewStatus.COMPLETED, InterviewStatus.CANCELLED])
+async def test_next_skips_interviews_that_are_not_scheduled(
+    repo, session, owner, application, status
+):
+    await add_interview(session, application, days=1, status=status)
+    scheduled = await add_interview(session, application, days=2)
+
+    result = await repo.next_by_application([application.id], owner.id, BASE_DATE)
+
+    assert result == {application.id: scheduled}
+
+
+async def test_next_breaks_date_ties_by_id(repo, session, owner, application):
+    await add_interview(session, application, id=900_002)
+    lower = await add_interview(session, application, id=900_001)
+
+    result = await repo.next_by_application([application.id], owner.id, BASE_DATE)
+
+    assert result == {application.id: lower}
+
+
+async def test_next_returns_one_per_application(repo, session, owner, application):
+    other = await create_application(session, owner)
+    without_interviews = await create_application(session, owner)
+    later = await add_interview(session, application, days=8)
+    sooner = await add_interview(session, other, days=1)
+    await add_interview(session, other, days=2)
+
+    ids = [application.id, other.id, without_interviews.id]
+    result = await repo.next_by_application(ids, owner.id, BASE_DATE)
+
+    assert result == {application.id: later, other.id: sooner}
+
+
+async def test_next_excludes_applications_that_were_not_requested(
+    repo, session, owner, application
+):
+    other = await create_application(session, owner)
+    await add_interview(session, other, days=1)
+
+    assert await repo.next_by_application([application.id], owner.id, BASE_DATE) == {}
+
+
+async def test_next_hides_interviews_of_other_users(repo, session, stranger, application):
+    await add_interview(session, application, days=1)
+
+    assert await repo.next_by_application([application.id], stranger.id, BASE_DATE) == {}
+
+
+async def test_next_of_no_applications_is_empty(repo, session, owner, application):
+    await add_interview(session, application, days=1)
+
+    assert await repo.next_by_application([], owner.id, BASE_DATE) == {}
+
+
+async def test_next_takes_one_query_for_any_number_of_applications(repo, session, owner):
+    applications = [await create_application(session, owner) for _ in range(3)]
+    for application in applications:
+        await add_interview(session, application, days=1)
+    queries = []
+
+    def record(connection, cursor, statement, *args):
+        queries.append(statement)
+
+    connection = (await session.connection()).sync_connection
+    event.listen(connection, "before_cursor_execute", record)
+    await repo.next_by_application([a.id for a in applications], owner.id, BASE_DATE)
+    event.remove(connection, "before_cursor_execute", record)
+
+    assert len(queries) == 1

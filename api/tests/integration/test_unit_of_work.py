@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.database import get_session
+from app.integrations.clock import SystemClock
 from app.main import app
 from app.models import ApplicationStatus, JobApplication, User
 from app.models.interview import Interview, InterviewStatus
@@ -129,7 +130,13 @@ class NullPublisher:
 
 
 def make_service(session, uow) -> JobApplicationService:
-    return JobApplicationService(JobApplicationRepository(session), uow, NullPublisher())
+    return JobApplicationService(
+        JobApplicationRepository(session),
+        InterviewRepository(session),
+        uow,
+        NullPublisher(),
+        SystemClock(),
+    )
 
 
 async def wait_until_a_connection_is_blocked(sessions) -> None:

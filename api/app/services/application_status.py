@@ -33,9 +33,13 @@ def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) 
         raise InvalidStatusTransitionError(current, new)
 
 
-def ensure_can_schedule_interview(status: ApplicationStatus) -> None:
-    """Raises ApplicationClosedError if the Job Application is in a final Status."""
+def is_final(status: ApplicationStatus) -> bool:
     # Final = nowhere left to go. Derived from the table, so the list of final Statuses
     # isn't written twice.
-    if not ALLOWED_TRANSITIONS[status]:
+    return not ALLOWED_TRANSITIONS[status]
+
+
+def ensure_can_schedule_interview(status: ApplicationStatus) -> None:
+    """Raises ApplicationClosedError if the Job Application is in a final Status."""
+    if is_final(status):
         raise ApplicationClosedError(status)

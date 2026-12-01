@@ -6,6 +6,7 @@ from app.services.application_status import (
     ALLOWED_TRANSITIONS,
     ensure_can_schedule_interview,
     ensure_valid_transition,
+    is_final,
 )
 from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
 
@@ -68,6 +69,11 @@ def test_interviews_can_be_scheduled_while_the_application_is_open(status):
 def test_interviews_cannot_be_scheduled_once_the_application_is_closed(status):
     with pytest.raises(ApplicationClosedError, match=f"is {status}"):
         ensure_can_schedule_interview(status)
+
+
+@pytest.mark.parametrize("status", list(S))
+def test_final_statuses(status):
+    assert is_final(status) == (status in FINAL)
 
 
 async def test_closed_application_is_a_conflict():

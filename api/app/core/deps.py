@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.security import TokenConfig
+from app.integrations.clock import SystemClock
 from app.integrations.event_publisher import BackgroundTasksEventPublisher
 from app.integrations.notifier_client import NotifierClient
 from app.models.user import User
@@ -22,7 +23,7 @@ from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
-from app.services.ports import EventPublisher
+from app.services.ports import Clock, EventPublisher
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -60,11 +61,18 @@ def get_event_publisher(
     return BackgroundTasksEventPublisher(background_tasks, client)
 
 
+def get_clock() -> Clock:
+    return SystemClock()
+
+
 def get_job_application_service(
     session: SessionDep,
     publisher: Annotated[EventPublisher, Depends(get_event_publisher)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> JobApplicationService:
-    return JobApplicationService(JobApplicationRepository(session), session, publisher)
+    return JobApplicationService(
+        JobApplicationRepository(session), InterviewRepository(session), session, publisher, clock
+    )
 
 
 JobApplicationServiceDep = Annotated[JobApplicationService, Depends(get_job_application_service)]

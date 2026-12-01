@@ -1,9 +1,12 @@
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from app.models.interview import Interview
 from app.models.job_application import ApplicationStatus, JobApplication
 from app.models.user import User
+from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
 from app.schemas.events import ApplicationCreatedEvent, ApplicationStatusChangedEvent
 from app.schemas.job_application import (
@@ -13,9 +16,10 @@ from app.schemas.job_application import (
 )
 from app.services.exceptions import InvalidStatusTransitionError, JobApplicationNotFoundError
 from app.services.job_application_service import JobApplicationService
-from app.services.ports import UnitOfWork
+from app.services.ports import Clock, UnitOfWork
 
 OWNER = User(id=1, email="ana@example.com", hashed_password="x")
+NOW = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
 
 
 def make_application(**overrides) -> JobApplication:
@@ -41,6 +45,20 @@ def applications() -> AsyncMock:
 
 
 @pytest.fixture
+def interviews() -> AsyncMock:
+    repo = AsyncMock(spec=InterviewRepository)
+    repo.next_by_application.return_value = {}
+    return repo
+
+
+@pytest.fixture
+def clock() -> Mock:
+    clock = Mock(spec=Clock)
+    clock.now.return_value = NOW
+    return clock
+
+
+@pytest.fixture
 def uow() -> AsyncMock:
     return AsyncMock(spec=UnitOfWork)
 
@@ -51,18 +69,19 @@ def publisher() -> Mock:
 
 
 @pytest.fixture
-def calls(applications, uow, publisher) -> Mock:
-    # One parent mock records the calls of all three, in order.
+def calls(applications, interviews, uow, publisher) -> Mock:
+    # One parent mock records the calls of all four, in order.
     parent = Mock()
     parent.attach_mock(applications, "repo")
+    parent.attach_mock(interviews, "interviews")
     parent.attach_mock(uow, "uow")
     parent.attach_mock(publisher, "publisher")
     return parent
 
 
 @pytest.fixture
-def service(applications, uow, publisher) -> JobApplicationService:
-    return JobApplicationService(applications, uow, publisher)
+def service(applications, interviews, uow, publisher, clock) -> JobApplicationService:
+    return JobApplicationService(applications, interviews, uow, publisher, clock)
 
 
 def call_names(calls: Mock) -> list[str]:
@@ -81,6 +100,8 @@ async def test_update_locks_saves_commits_and_then_publishes(service, calls):
     assert call_names(calls) == [
         "repo.get_for_owner_for_update",
         "repo.update",
+        # Read inside the transaction: if it fails, nothing was saved and no Event is lost.
+        "interviews.next_by_application",
         "uow.commit",
         "publisher.publish",
     ]
@@ -246,3 +267,93 @@ async def test_delete_raises_not_found_for_foreign_application(service, applicat
         await service.delete(OWNER, 99)
 
     applications.delete.assert_not_awaited()
+
+
+# --- next_interview ---
+
+INTERVIEW = Interview(id=20, application_id=10, scheduled_at=NOW)
+OPEN = [ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEWING, ApplicationStatus.OFFER]
+CLOSED = [ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN]
+
+
+@pytest.mark.parametrize("status", OPEN)
+async def test_get_includes_the_next_interview(service, applications, interviews, status):
+    applications.get_for_owner.return_value = make_application(status=status)
+    interviews.next_by_application.return_value = {10: INTERVIEW}
+
+    details = await service.get(OWNER, 10)
+
+    assert details.application is applications.get_for_owner.return_value
+    assert details.next_interview is INTERVIEW
+
+
+@pytest.mark.parametrize("status", OPEN)
+async def test_open_applications_look_for_their_next_interview_as_of_now(
+    service, applications, interviews, status
+):
+    applications.get_for_owner.return_value = make_application(status=status)
+
+    await service.get(OWNER, 10)
+
+    interviews.next_by_application.assert_awaited_once_with([10], OWNER.id, NOW)
+
+
+async def test_get_without_upcoming_interviews_has_no_next_interview(service):
+    details = await service.get(OWNER, 10)
+
+    assert details.next_interview is None
+
+
+@pytest.mark.parametrize("status", CLOSED)
+async def test_closed_applications_do_not_look_for_their_next_interview(
+    service, applications, interviews, status
+):
+    applications.get_for_owner.return_value = make_application(status=status)
+
+    await service.get(OWNER, 10)
+
+    interviews.next_by_application.assert_awaited_once_with([], OWNER.id, NOW)
+
+
+async def test_list_gives_each_application_its_own_next_interview(
+    service, applications, interviews
+):
+    found = [
+        make_application(id=12),
+        make_application(id=11, status=ApplicationStatus.REJECTED),
+        make_application(id=10),
+    ]
+    applications.list_for_owner.return_value = found
+    interviews.next_by_application.return_value = {10: INTERVIEW}
+
+    result = await service.list_applications(OWNER, JobApplicationFilters())
+
+    assert [item.application for item in result] == found
+    assert [item.next_interview for item in result] == [None, None, INTERVIEW]
+    interviews.next_by_application.assert_awaited_once_with([12, 10], OWNER.id, NOW)
+
+
+async def test_create_has_no_next_interview_and_does_not_look_for_it(service, interviews):
+    details = await service.create(OWNER, JobApplicationCreate(company="Acme", position="Dev"))
+
+    assert details.next_interview is None
+    interviews.next_by_application.assert_not_awaited()
+
+
+async def test_update_includes_the_next_interview(service, interviews):
+    interviews.next_by_application.return_value = {10: INTERVIEW}
+
+    details = await service.update(OWNER, 10, JobApplicationUpdate(company="Acme Corp"))
+
+    assert details.next_interview is INTERVIEW
+
+
+async def test_update_that_closes_the_application_leaves_it_without_next_interview(
+    service, applications, interviews
+):
+    # What counts is the Status it ends up with, not the one it had.
+    applications.update.return_value = make_application(status=ApplicationStatus.REJECTED)
+
+    await service.update(OWNER, 10, JobApplicationUpdate(status=ApplicationStatus.REJECTED))
+
+    interviews.next_by_application.assert_awaited_once_with([], OWNER.id, NOW)
