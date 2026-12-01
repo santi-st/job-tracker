@@ -8,6 +8,9 @@ from app.schemas.interview import InterviewCreate, InterviewRead, InterviewUpdat
 
 AWARE = "2026-12-01T15:00:00-03:00"
 NAIVE = "2026-12-01T15:00:00"
+# Valid dates that, converted to UTC, fall outside the years Python can represent.
+BEFORE_YEAR_1 = "0001-01-01T00:00:00+14:00"
+AFTER_YEAR_9999 = "9999-12-31T23:59:59-14:00"
 
 
 def test_create_keeps_the_exact_instant():
@@ -18,8 +21,14 @@ def test_create_keeps_the_exact_instant():
 
 @pytest.mark.parametrize(
     "body",
-    [{}, {"scheduled_at": None}, {"scheduled_at": NAIVE}],
-    ids=["missing", "null", "without time zone"],
+    [
+        {},
+        {"scheduled_at": None},
+        {"scheduled_at": NAIVE},
+        {"scheduled_at": BEFORE_YEAR_1},
+        {"scheduled_at": AFTER_YEAR_9999},
+    ],
+    ids=["missing", "null", "without time zone", "before year 1", "after year 9999"],
 )
 def test_create_rejects_an_invalid_date(body):
     with pytest.raises(ValidationError, match="scheduled_at"):
@@ -49,6 +58,8 @@ def test_update_contains_only_the_fields_sent(body, changes):
     [
         ("scheduled_at", None),
         ("scheduled_at", NAIVE),
+        ("scheduled_at", BEFORE_YEAR_1),
+        ("scheduled_at", AFTER_YEAR_9999),
         ("status", None),
         ("status", "postponed"),
     ],

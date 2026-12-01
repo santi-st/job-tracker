@@ -258,6 +258,20 @@ async def test_updated_interview_is_visible_to_other_connections(sessions, appli
     assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
 
 
+async def test_interview_requests_are_visible_to_other_connections(real_client, sessions):
+    # Through HTTP: checks that deps.py gives the service the session that really commits.
+    headers = await register_and_login(real_client)
+    application_id = await create_application(real_client, headers)
+    url = f"/applications/{application_id}/interviews"
+
+    created = await real_client.post(url, json={"scheduled_at": DATE.isoformat()}, headers=headers)
+    await real_client.patch(
+        f"{url}/{created.json()['id']}", json={"status": "completed"}, headers=headers
+    )
+
+    assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
+
+
 async def test_cannot_schedule_in_an_application_that_is_being_closed(sessions, application):
     async with sessions() as session_a, sessions() as session_b:
         paused = PausedUnitOfWork(session_a)
