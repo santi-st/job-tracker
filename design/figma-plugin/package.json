@@ -1,0 +1,17 @@
+{
+  "name": "job-tracker-figma-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/main.ts --bundle --target=es2017 --format=iife --outfile=dist/code.js",
+    "preview": "node preview/preview.mjs",
+    "check": "npm run typecheck && npm run build && npm run preview"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
