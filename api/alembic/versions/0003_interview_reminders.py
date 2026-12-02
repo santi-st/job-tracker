@@ -19,11 +19,13 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Nullable: existing Interviews simply haven't been reminded yet.
+    # server_default: existing Interviews get `false` (not reminded yet), so the column
+    # can be NOT NULL from the start.
     op.add_column(
-        "interviews", sa.Column("reminded_for", sa.DateTime(timezone=True), nullable=True)
+        "interviews",
+        sa.Column("notified", sa.Boolean(), server_default=sa.false(), nullable=False),
     )
 
 
 def downgrade() -> None:
-    op.drop_column("interviews", "reminded_for")
+    op.drop_column("interviews", "notified")

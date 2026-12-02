@@ -60,41 +60,33 @@ class InterviewRepository:
         interviews = await self._session.scalars(stmt)
         return {interview.application_id: interview for interview in interviews}
 
-    async def next_due_reminder(
+    async def list_due_reminders(
         self,
         *,
         due_from: datetime,
         due_until: datetime,
         open_statuses: Collection[ApplicationStatus],
-        after_id: int,
-    ) -> Interview | None:
-        """The next Interview whose reminder is due, locked until the transaction ends.
+    ) -> list[Interview]:
+        """Interviews whose reminder is due, soonest first.
 
-        Not scoped to an Owner: the worker reminds every User. It comes with its Job
+        Not scoped to an Owner: the worker reminds every User. They come with their Job
         Application and Owner already loaded, which is what the reminder needs.
-        Ordered by id, so that `after_id` can skip the ones already tried in this round.
         """
         stmt = (
             select(Interview)
             .join(Interview.application)
             .join(JobApplication.owner)
+            # Builds `interview.application.owner` from the columns of these same JOINs.
             .options(contains_eager(Interview.application).contains_eager(JobApplication.owner))
             .where(
-                Interview.id > after_id,
+                Interview.notified.is_(False),
                 Interview.status == InterviewStatus.SCHEDULED,
                 Interview.scheduled_at.between(due_from, due_until),
-                # NULL-safe: plain `!=` with a NULL is never true, so "never reminded" would
-                # never match.
-                Interview.reminded_for.is_distinct_from(Interview.scheduled_at),
                 JobApplication.status.in_(open_statuses),
             )
-            .order_by(Interview.id)
-            .limit(1)
-            # Only the Interview row is locked, not its Job Application. SKIP LOCKED: a row
-            # another worker is handling is skipped instead of waited for.
-            .with_for_update(of=Interview, skip_locked=True)
+            .order_by(Interview.scheduled_at, Interview.id)
         )
-        return await self._session.scalar(stmt)
+        return list(await self._session.scalars(stmt))
 
     async def create(self, *, application_id: int, scheduled_at: datetime) -> Interview:
         interview = Interview(application_id=application_id, scheduled_at=scheduled_at)

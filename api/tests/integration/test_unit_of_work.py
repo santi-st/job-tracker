@@ -6,7 +6,7 @@ production, and data is really committed (and deleted afterwards).
 """
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import httpx
@@ -346,51 +346,3 @@ async def test_concurrent_interview_changes_are_validated_one_after_the_other(
 
     assert isinstance(second, InvalidStatusTransitionError)
     assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
-
-
-# --- Reminders ---
-
-
-async def add_due_interviews(sessions, application, count: int) -> list[int]:
-    async with sessions() as setup:
-        interviews = [
-            await InterviewRepository(setup).create(
-                application_id=application.id, scheduled_at=DATE
-            )
-            for _ in range(count)
-        ]
-        await setup.commit()
-    return [interview.id for interview in interviews]
-
-
-def next_due_reminder(session):
-    return InterviewRepository(session).next_due_reminder(
-        due_from=DATE - timedelta(hours=1),
-        due_until=DATE,
-        open_statuses=[ApplicationStatus.APPLIED],
-        after_id=0,
-    )
-
-
-async def test_two_workers_never_take_the_same_reminder(sessions, application):
-    first_id, second_id = await add_due_interviews(sessions, application, 2)
-
-    async with sessions() as worker_a, sessions() as worker_b:
-        taken_by_a = await next_due_reminder(worker_a)  # its transaction stays open
-        async with asyncio.timeout(TIMEOUT_SECONDS):  # skipped, not waited for
-            taken_by_b = await next_due_reminder(worker_b)
-
-    assert (taken_by_a.id, taken_by_b.id) == (first_id, second_id)
-
-
-async def test_a_reminder_is_free_again_once_its_worker_finishes(sessions, application):
-    [interview_id] = await add_due_interviews(sessions, application, 1)
-
-    async with sessions() as worker:
-        await next_due_reminder(worker)
-        await worker.rollback()  # it failed, for example: the lock is released
-
-        async with sessions() as other:
-            taken = await next_due_reminder(other)
-
-    assert taken.id == interview_id

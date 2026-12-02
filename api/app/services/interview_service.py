@@ -72,14 +72,18 @@ class InterviewService:
         # Read AFTER the lock: before it, another request could still be changing it.
         interview = await self.get(owner, application_id, interview_id)
         changes = data.model_dump(exclude_unset=True)
+        new = InterviewState(
+            changes.get("status", interview.status),
+            changes.get("scheduled_at", interview.scheduled_at),
+        )
         ensure_can_update_interview(
             application_status=application.status,
             current=InterviewState(interview.status, interview.scheduled_at),
-            new=InterviewState(
-                changes.get("status", interview.status),
-                changes.get("scheduled_at", interview.scheduled_at),
-            ),
+            new=new,
         )
+        if new.scheduled_at != interview.scheduled_at:
+            # The reminder that was sent was for the old date: the new one needs its own.
+            changes["notified"] = False
         updated = await self._interviews.update(interview, changes)
         await self._uow.commit()
         return updated
