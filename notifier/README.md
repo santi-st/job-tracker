@@ -62,17 +62,30 @@ The classic alternative is compiling with `tsc` into `dist/` in a multi-stage Do
 
 ```
 src/
-  index.ts       Startup: config → dependencies → app.listen. Graceful shutdown on SIGTERM.
+  index.ts       Startup: config → dependencies → app.listen, plus the process signal and error listeners
+  lifecycle.ts   How the process ends: graceful shutdown with a deadline, and the fatal error handler
   app.ts         Builds the Express app (testable without opening a port)
   routes/        Endpoints and their middleware chain
   controllers/   Read the request, call the service, build the response
   services/      What to do with an Event (which message, to whom)
-  middlewares/   Internal token, body validation, 404 and error handling
+  middlewares/   Request logging, internal token, body validation, 404 and error handling
   schemas/       Event contract in zod (mirror of api/app/schemas/events.py)
   config/        Environment variables and logger
+examples/        Small scripts to run and learn from (not part of the service)
+docs/            How the service works: docs/event-loop.md
 ```
 
-A request to `POST /notify` goes through `express.json()` → `requireInternalToken` → `validateBody(eventSchema)` → controller → `notificationService.notify`. If anything throws, Express skips the rest and jumps straight to `errorHandler`.
+A request to `POST /notify` goes through `requestLogger` → `express.json()` → `requireInternalToken` → `validated(eventSchema, controller)` → `notificationService.notify`. If anything throws, Express skips the rest and jumps straight to `errorHandler`. `validated()` builds the validation middleware and the controller together, so the compiler checks that the controller expects exactly the body the schema produces: no cast.
+
+Client errors get a readable code: `invalid_body` (fails the contract, with the zod issues), `malformed_body` (not JSON), `payload_too_large` (over 100 kb), `unsupported_media_type`, `unauthorized`, `not_found`. Anything else is a 500 `internal_error`, logged with its stack and never shown to the client.
+
+## Logs, shutdown and crashes
+
+- Every request leaves one line: `{"method":"POST","path":"/notify","status":202,"durationMs":3.1,"msg":"request"}`.
+- `SIGTERM` (`docker compose stop`) closes the server and lets the requests in flight finish; Node then exits by itself with code 0. If one takes longer than 8 seconds, the process is forced out with code 1 and the log says so, before Docker's 10-second kill.
+- An error nobody handles (including a rejected promise nobody awaited) is logged as one `fatal` line and the process exits with code 1; compose's `restart: unless-stopped` starts a fresh one.
+
+Why each of these works the way it does, with the event loop behind it: [docs/event-loop.md](docs/event-loop.md).
 
 ## Repeated Events
 

@@ -12,7 +12,7 @@
     "dev": "nodemon",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests",
+    "lint": "eslint src tests examples",
     "duplication": "jscpd src --min-lines 5 --min-tokens 50"
   },
   "dependencies": {
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@eslint/js": "^9.26.0",
     "@types/express": "^5.0.1",
+    "@types/express-serve-static-core": "^5.1.3",
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.3",
     "@vitest/coverage-v8": "^5.1.2",

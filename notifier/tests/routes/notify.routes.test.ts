@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.ts';
-import { createLogger } from '../../src/config/logger.ts';
+import { createLogger, type Logger } from '../../src/config/logger.ts';
 import type { NotificationService } from '../../src/services/notification.service.ts';
 import { makeEvent, makeReminderEvent, makeStatusChangedEvent } from '../fixtures.ts';
 
@@ -126,6 +126,31 @@ describe('POST /notify', () => {
       .send('{"not json');
 
     expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'malformed_body' });
+  });
+
+  it('rejects a body over the size limit with 413', async () => {
+    const { app, notify } = makeApp();
+    const huge = { ...makeEvent(), padding: 'x'.repeat(101 * 1024) };
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(huge);
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: 'payload_too_large' });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('rejects a charset it cannot decode with 415', async () => {
+    const { app } = makeApp();
+
+    const response = await request(app)
+      .post('/notify')
+      .set('X-Internal-Token', TOKEN)
+      .set('Content-Type', 'application/json; charset=klingon')
+      .send(JSON.stringify(makeEvent()));
+
+    expect(response.status).toBe(415);
+    expect(response.body).toEqual({ error: 'unsupported_media_type' });
   });
 
   it('returns 500 when the service fails', async () => {
@@ -135,6 +160,20 @@ describe('POST /notify', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: 'internal_error' });
+  });
+});
+
+describe('request logging', () => {
+  it('logs every request with its final status', async () => {
+    const logger = { info: vi.fn(), error: vi.fn() } as unknown as Logger;
+    const app = createApp({ internalToken: TOKEN, logger, notificationService: { notify: vi.fn() } });
+
+    await request(app).post('/notify').send(makeEvent());
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: '/notify', status: 401 }),
+      'request',
+    );
   });
 });
 
