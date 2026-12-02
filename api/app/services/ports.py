@@ -25,6 +25,16 @@ class EventPublisher(Protocol):
         ...
 
 
+class EventSender(Protocol):
+    async def send(self, event: Event) -> bool:
+        """Sends an Event right away and tells whether it was delivered. Never raises.
+
+        Unlike EventPublisher, the caller waits for the result: it's for work that has to
+        know (the reminders only mark what was delivered).
+        """
+        ...
+
+
 class Clock(Protocol):
     def now(self) -> datetime:
         """The current time, always with time zone."""

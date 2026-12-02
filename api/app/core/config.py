@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,9 @@ class Settings(BaseSettings):
     notifier_url: str
     internal_token: str
     notifier_timeout_seconds: float = 5.0
+
+    # A reminder goes out once an Interview is this close (CONTEXT.md, Reminder).
+    reminder_window_hours: int = Field(default=24, gt=0)
 
 
 @lru_cache

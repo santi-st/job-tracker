@@ -27,6 +27,7 @@ Migrations run automatically when the container starts (`entrypoint.sh` → `ale
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime (default 30). |
 | `NOTIFIER_URL` | Notifier URL inside the compose network. |
 | `INTERNAL_TOKEN` | Secret shared with the notifier (`X-Internal-Token` header). |
+| `REMINDER_WINDOW_HOURS` | A reminder goes out once an Interview is this many hours away (default 24). |
 
 ## Tests
 

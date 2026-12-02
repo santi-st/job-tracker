@@ -40,11 +40,18 @@ async def test_send_posts_event_to_notify_endpoint_with_internal_token():
     assert json.loads(request.content)["event_id"] == str(event.event_id)
 
 
+async def test_send_reports_a_delivered_event():
+    delivered = await make_client(lambda _: httpx.Response(202)).send(make_event())
+
+    assert delivered is True
+
+
 async def test_send_swallows_and_logs_server_errors(caplog):
     caplog.set_level(logging.WARNING)
 
-    await make_client(lambda _: httpx.Response(500)).send(make_event())
+    delivered = await make_client(lambda _: httpx.Response(500)).send(make_event())
 
+    assert delivered is False
     assert "Could not deliver event" in caplog.text
 
 
@@ -54,6 +61,7 @@ async def test_send_swallows_connection_errors(caplog):
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)
 
-    await make_client(handler).send(make_event())
+    delivered = await make_client(handler).send(make_event())
 
+    assert delivered is False
     assert "Could not deliver event" in caplog.text
