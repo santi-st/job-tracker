@@ -23,8 +23,13 @@ class NotifierClient:
         # Injectable for tests (httpx.MockTransport): no real server needed.
         self._transport = transport
 
-    async def send(self, event: Event) -> None:
-        """Sends the Event. Never raises: if the notifier fails, it logs and moves on."""
+    async def send(self, event: Event) -> bool:
+        """Sends the Event and tells whether the notifier accepted it.
+
+        Never raises: if the notifier fails, it logs and returns False. Callers that don't
+        care (Events from a request) ignore the result; the reminders don't mark an
+        Interview as notified unless it's True.
+        """
         try:
             async with httpx.AsyncClient(
                 base_url=self._base_url, timeout=self._timeout, transport=self._transport
@@ -45,5 +50,6 @@ class NotifierClient:
                 event.type,
                 exc_info=True,
             )
-            return
+            return False
         logger.info("Event %s (%s) delivered to notifier", event.event_id, event.type)
+        return True

@@ -25,7 +25,8 @@ services:
   api:
     build: ./api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-    environment:
+    # `&api-env` names this block so the worker can reuse it (`<<: *api-env`).
+    environment: &api-env
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_TEST_DB}
       JWT_SECRET: ${JWT_SECRET}
@@ -39,8 +40,37 @@ services:
       - "8000:8000"
     volumes:
       - ./api:/app
+    # Healthy = uvicorn answers, and uvicorn only starts once entrypoint.sh has run the
+    # migrations. The worker waits for this. The slim image has no curl: Python does it.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     depends_on:
       db:
+        condition: service_healthy
+      notifier:
+        condition: service_started
+
+  # Sends the Interview reminders (app/worker.py). Same image as the API, another process.
+  worker:
+    build: ./api
+    # Skips entrypoint.sh: the API runs the migrations, and two `alembic upgrade` at once
+    # would race. Waiting for the API to be healthy means they're done.
+    entrypoint: []
+    # watchfiles restarts the worker when a .py file changes, like uvicorn's --reload.
+    command: watchfiles --filter python "python -m app.worker" app
+    # tini as PID 1: forwards SIGTERM to watchfiles and reaps zombie processes.
+    init: true
+    environment:
+      <<: *api-env
+      REMINDER_WINDOW_HOURS: ${REMINDER_WINDOW_HOURS:-24}
+      REMINDER_INTERVAL_MINUTES: ${REMINDER_INTERVAL_MINUTES:-15}
+    volumes:
+      - ./api:/app
+    depends_on:
+      api:
         condition: service_healthy
       notifier:
         condition: service_started
@@ -57,6 +87,7 @@ services:
       PORT: 3000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TIME_ZONE: ${TIME_ZONE:-America/Argentina/Buenos_Aires}
     # Exposed to the host only so we can hit it with curl while learning.
     ports:
       - "3000:3000"

@@ -34,6 +34,9 @@ Adding an Interview to a Job Application that isn't in a final Status. If the Jo
 **Rescheduling** (an Interview):
 Changing its date. Only an Interview that is `scheduled` after the change can be rescheduled, and only while its Job Application isn't in a final Status. The same instant in another time zone isn't a new date.
 
+**Reminder**:
+A Notification sent once per Interview date, when a `scheduled` Interview of a Job Application that isn't in a final Status is less than 24 hours away. Rescheduling the Interview makes it due again (`notified` goes back to false).
+
 **Next interview** (`next_interview`):
 The nearest upcoming `scheduled` Interview of a Job Application, including one that starts right now. A Job Application in a final Status has none. It's derived from the history, not stored separately.
 

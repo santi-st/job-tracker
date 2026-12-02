@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -210,10 +210,10 @@ async def test_update_locks_the_application_before_reading_the_interview(service
     "changes",
     [
         {"status": InterviewStatus.COMPLETED},
-        {"scheduled_at": OTHER_DATE},
         {},
     ],
-    ids=["status", "date", "nothing"],
+    # A new date also resets `notified`: see the reminder tests below.
+    ids=["status", "nothing"],
 )
 async def test_update_applies_only_the_fields_sent(service, interviews, changes):
     result = await service.update(OWNER, APPLICATION_ID, INTERVIEW_ID, InterviewUpdate(**changes))
@@ -342,3 +342,42 @@ async def test_interview_not_found_is_a_404():
     response = await domain_error_handler(None, InterviewNotFoundError(INTERVIEW_ID))
 
     assert response.status_code == 404
+
+
+# --- Reminders: a new date needs its own reminder ---
+
+
+async def test_rescheduling_marks_the_interview_as_not_notified(service, interviews):
+    await service.update(
+        OWNER, APPLICATION_ID, INTERVIEW_ID, InterviewUpdate(scheduled_at=OTHER_DATE)
+    )
+
+    changes = interviews.update.await_args.args[1]
+    assert changes == {"scheduled_at": OTHER_DATE, "notified": False}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        InterviewUpdate(status=InterviewStatus.COMPLETED),
+        InterviewUpdate(scheduled_at=DATE),
+        # The same instant written in another time zone isn't a new date.
+        InterviewUpdate(scheduled_at=DATE.astimezone(timezone(timedelta(hours=-3)))),
+    ],
+    ids=["only status", "same date", "same instant, other time zone"],
+)
+async def test_keeping_the_date_keeps_the_notified_flag(service, interviews, data):
+    await service.update(OWNER, APPLICATION_ID, INTERVIEW_ID, data)
+
+    assert "notified" not in interviews.update.await_args.args[1]
+
+
+async def test_the_date_is_compared_as_an_instant(service, interviews):
+    # The same 18:00Z, but held as 15:00-03:00: the clock reads differently, the instant doesn't.
+    stored = make_interview()
+    stored.scheduled_at = DATE.astimezone(timezone(timedelta(hours=-3)))
+    interviews.get_for_owner.return_value = stored
+
+    await service.update(OWNER, APPLICATION_ID, INTERVIEW_ID, InterviewUpdate(scheduled_at=DATE))
+
+    assert "notified" not in interviews.update.await_args.args[1]

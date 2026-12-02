@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, func
+from sqlalchemy import DateTime, Enum, ForeignKey, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -32,6 +32,9 @@ class Interview(Base):
         ),
         default=InterviewStatus.SCHEDULED,
     )
+    # Whether the reminder for the current date was sent. Rescheduling sets it back to
+    # False (InterviewService.update), so the new date gets its own reminder.
+    notified: Mapped[bool] = mapped_column(default=False, server_default=false())
     application: Mapped["JobApplication"] = relationship(back_populates="interviews")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

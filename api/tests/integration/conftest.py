@@ -9,14 +9,15 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.deps import get_event_publisher
 from app.main import app
-from app.models import Base
+from app.models import Base, User
 from app.schemas.events import Event
 
 
@@ -87,6 +88,33 @@ async def client(
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def sessions() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions that really commit, each on its own connection (as in production).
+
+    For what a single rolled-back transaction can't show: commits seen by other
+    connections, locks, the worker. Everything is deleted afterwards.
+    """
+    engine = create_async_engine(_test_database_url(), poolclass=NullPool)
+    yield async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.execute(delete(User))  # cascades to everything they own
+    await engine.dispose()
+
+
+@pytest.fixture
+async def real_client(client, sessions) -> httpx.AsyncClient:
+    """`client`, but every request gets its own session from `sessions` and commits."""
+
+    async def new_session_per_request() -> AsyncIterator[AsyncSession]:
+        async with sessions() as session:
+            yield session
+
+    # `client` clears the overrides when it finishes.
+    app.dependency_overrides[get_session] = new_session_per_request
+    return client
 
 
 async def register_and_login(

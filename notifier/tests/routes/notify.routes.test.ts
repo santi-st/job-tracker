@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/config/logger.ts';
 import type { NotificationService } from '../../src/services/notification.service.ts';
-import { makeEvent, makeStatusChangedEvent } from '../fixtures.ts';
+import { makeEvent, makeReminderEvent, makeStatusChangedEvent } from '../fixtures.ts';
 
 const TOKEN = 'internal-token-for-tests';
 
@@ -78,6 +78,28 @@ describe('POST /notify', () => {
     const { app, notify } = makeApp();
     const event = makeStatusChangedEvent();
     const invalid = { ...event, data: { ...event.data, [field]: 'ghosted' } };
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(invalid);
+
+    expect(response.status).toBe(400);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('accepts an interview.reminder event and passes it to the service', async () => {
+    const { app, notify } = makeApp();
+    const event = makeReminderEvent();
+
+    const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(event);
+
+    expect(response.status).toBe(202);
+    expect(notify).toHaveBeenCalledWith(event);
+  });
+
+  it('rejects a reminder whose date has no time zone', async () => {
+    // Without an offset, nobody can tell which instant it is.
+    const { app, notify } = makeApp();
+    const event = makeReminderEvent();
+    const invalid = { ...event, data: { ...event.data, scheduled_at: '2026-12-03T18:00:00' } };
 
     const response = await request(app).post('/notify').set('X-Internal-Token', TOKEN).send(invalid);
 
