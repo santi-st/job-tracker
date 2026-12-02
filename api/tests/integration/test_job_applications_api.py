@@ -1,3 +1,5 @@
+import pytest
+
 from tests.integration.conftest import register_and_login
 
 NEW_APPLICATION = {"company": "Acme", "position": "Backend Engineer"}
@@ -107,3 +109,46 @@ async def test_applications_require_authentication(client):
     response = await client.get("/applications")
 
     assert response.status_code == 401
+
+
+# Postgres ids are 32-bit: a number outside that range doesn't fit in the query.
+TOO_BIG = 2**31
+TOO_SMALL = -(2**31) - 1
+
+
+@pytest.mark.parametrize("number", [TOO_BIG, TOO_SMALL])
+@pytest.mark.parametrize(
+    ("method", "body"), [("GET", None), ("PATCH", {"company": "Globex"}), ("DELETE", None)]
+)
+async def test_ids_that_do_not_fit_in_the_database_return_422(client, method, body, number):
+    headers = await register_and_login(client)
+
+    response = await client.request(method, f"/applications/{number}", json=body, headers=headers)
+
+    assert response.status_code == 422
+
+
+async def test_the_biggest_id_is_valid_and_not_found(client):
+    headers = await register_and_login(client)
+
+    response = await client.get(f"/applications/{TOO_BIG - 1}", headers=headers)
+
+    assert response.status_code == 404
+
+
+async def test_an_offset_that_does_not_fit_returns_422(client):
+    # Without a limit it would reach Postgres, whose OFFSET is 64-bit, and fail as a 500.
+    headers = await register_and_login(client)
+
+    response = await client.get("/applications", params={"offset": 2**63}, headers=headers)
+
+    assert response.status_code == 422
+
+
+async def test_the_biggest_offset_is_valid_and_returns_an_empty_page(client):
+    headers = await register_and_login(client)
+    await client.post("/applications", json=NEW_APPLICATION, headers=headers)
+
+    response = await client.get("/applications", params={"offset": TOO_BIG - 1}, headers=headers)
+
+    assert (response.status_code, response.json()) == (200, [])

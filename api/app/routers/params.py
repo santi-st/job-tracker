@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import Path
 
-# The ids are Postgres integers (32 bits). A number outside them would reach the database and
-# fail there as a 500, so it's rejected here as any other invalid input (422).
-PathId = Annotated[int, Path(ge=1, le=2**31 - 1)]
+from app.schemas.limits import MAX_DB_INT
+
+# An id in the URL: positive, and small enough for a Postgres integer.
+PathId = Annotated[int, Path(ge=1, le=MAX_DB_INT)]

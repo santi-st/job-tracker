@@ -47,8 +47,11 @@ The `jobtracker_test` database is created by `docker/postgres/10-create-test-db.
 ```bash
 docker compose exec api alembic revision --autogenerate -m "description"
 docker compose exec api alembic upgrade head
-docker compose exec api alembic downgrade -1
+docker compose exec api alembic current                  # where the database is now
+docker compose exec api alembic downgrade 0002           # back to a NAMED revision
 ```
+
+Downgrade to a revision by name, after checking `alembic current`, never with `-1`. A relative step depends on where the database happens to be, and a `downgrade` drops whatever the undone migrations created, data included: this once emptied the dev database. Try a new migration on a throwaway database first, upgrading and downgrading it with data in it. The integration tests can't catch a broken migration: they build the schema with `create_all`.
 
 ## Quality
 
