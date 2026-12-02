@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createNotifyController } from '../controllers/notify.controller.ts';
 import { requireInternalToken } from '../middlewares/requireInternalToken.ts';
-import { validateBody } from '../middlewares/validateBody.ts';
+import { validated } from '../middlewares/validateBody.ts';
 import { eventSchema } from '../schemas/event.schema.ts';
 import type { NotificationService } from '../services/notification.service.ts';
 
@@ -18,8 +18,7 @@ export function createNotifyRouter({ service, internalToken }: NotifyRouterDeps)
   router.post(
     '/notify',
     requireInternalToken(internalToken),
-    validateBody(eventSchema),
-    createNotifyController(service),
+    ...validated(eventSchema, createNotifyController(service)),
   );
   return router;
 }

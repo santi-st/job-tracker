@@ -83,6 +83,9 @@ services:
     command: node_modules/.bin/nodemon
     # tini as PID 1: forwards SIGTERM to Node and reaps zombie processes.
     init: true
+    # After a fatal error the notifier exits with code 1 (src/lifecycle.ts); Docker starts
+    # a fresh one. `docker compose stop` still stops it for good.
+    restart: unless-stopped
     environment:
       PORT: 3000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
