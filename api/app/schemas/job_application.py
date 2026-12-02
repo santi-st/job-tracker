@@ -9,12 +9,13 @@ from pydantic import (
     HttpUrl,
     StringConstraints,
     TypeAdapter,
-    model_validator,
 )
 
 from app.models.interview import Interview
 from app.models.job_application import ApplicationStatus, JobApplication
 from app.schemas.interview import InterviewRead
+from app.schemas.limits import MAX_DB_INT
+from app.schemas.patch import not_sent
 
 _http_url = TypeAdapter(HttpUrl)
 
@@ -42,21 +43,16 @@ class JobApplicationCreate(BaseModel):
 
 
 class JobApplicationUpdate(BaseModel):
-    """PATCH body: every field is optional and only the ones sent are applied."""
+    """PATCH body: every field is optional and only the ones sent are applied.
 
-    company: CompanyName | None = None
-    position: PositionTitle | None = None
-    status: ApplicationStatus | None = None
+    Read it with `model_dump(exclude_unset=True)`: a field left out isn't in the result.
+    """
+
+    company: CompanyName = not_sent()
+    position: PositionTitle = not_sent()
+    status: ApplicationStatus = not_sent()
+    # The only one that can go back to null (the posting was removed, for example).
     job_url: JobUrl | None = None
-
-    @model_validator(mode="after")
-    def _reject_null_for_required_fields(self) -> Self:
-        # "Not sending the field" (don't change it) is different from sending it as null.
-        # job_url can go back to null; the other fields can't.
-        for field in ("company", "position", "status"):
-            if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null")
-        return self
 
 
 class JobApplicationFilters(BaseModel):
@@ -64,7 +60,8 @@ class JobApplicationFilters(BaseModel):
 
     status: ApplicationStatus | None = None
     limit: int = Field(default=50, ge=1, le=100)
-    offset: int = Field(default=0, ge=0)
+    # Postgres' OFFSET is 64-bit, but no list gets past a 32-bit id anyway.
+    offset: int = Field(default=0, ge=0, le=MAX_DB_INT)
 
 
 class _StoredFields(BaseModel):

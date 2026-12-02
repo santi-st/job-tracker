@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.core.deps import CurrentUser, JobApplicationServiceDep
+from app.routers.params import PathId
 from app.schemas.job_application import (
     JobApplicationCreate,
     JobApplicationFilters,
@@ -36,14 +37,14 @@ async def list_applications(
 
 @router.get("/{application_id}", response_model=JobApplicationRead)
 async def get_application(
-    application_id: int, user: CurrentUser, service: JobApplicationServiceDep
+    application_id: PathId, user: CurrentUser, service: JobApplicationServiceDep
 ) -> JobApplicationRead:
     return _to_read(await service.get(user, application_id))
 
 
 @router.patch("/{application_id}", response_model=JobApplicationRead)
 async def update_application(
-    application_id: int,
+    application_id: PathId,
     data: JobApplicationUpdate,
     user: CurrentUser,
     service: JobApplicationServiceDep,
@@ -53,6 +54,6 @@ async def update_application(
 
 @router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_application(
-    application_id: int, user: CurrentUser, service: JobApplicationServiceDep
+    application_id: PathId, user: CurrentUser, service: JobApplicationServiceDep
 ) -> None:
     await service.delete(user, application_id)

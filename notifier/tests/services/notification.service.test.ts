@@ -82,6 +82,20 @@ describe('notificationService.notify', () => {
   });
 });
 
+describe('notificationService with its real clock and ids', () => {
+  // What index.ts uses: no `now` or `newId` injected.
+  it('stamps the current time and a random UUID', async () => {
+    const logger = { info: vi.fn() } as unknown as Logger;
+    const service = createNotificationService({ logger, timeZone: TIME_ZONE });
+    const before = Date.now();
+
+    const notification = await service.notify(makeEvent());
+
+    expect(Date.parse(notification.sentAt)).toBeGreaterThanOrEqual(before);
+    expect(notification.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
 describe('notificationService.notify with a repeated event', () => {
   it('returns the notification already sent for that event', async () => {
     const { service } = makeService();
