@@ -1,11 +1,10 @@
-import logging
-
 from fastapi import FastAPI
 
 from app.core.errors import register_exception_handlers
+from app.core.logging_config import configure_logging
 from app.routers import auth, interviews, job_applications
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+configure_logging()
 
 app = FastAPI(
     title="Job Tracker API",

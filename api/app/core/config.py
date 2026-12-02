@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     # A reminder goes out once an Interview is this close (CONTEXT.md, Reminder).
     reminder_window_hours: int = Field(default=24, gt=0)
+    # How often the worker looks for due reminders. A float, so a live check can use
+    # a few seconds (0.1) instead of waiting 15 minutes.
+    reminder_interval_minutes: float = Field(default=15, gt=0)
 
 
 @lru_cache

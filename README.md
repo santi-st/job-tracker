@@ -11,6 +11,7 @@ docker compose up --build
 |---|---|---|
 | API | http://localhost:8000/docs | [api/README.md](api/README.md) |
 | notifier | http://localhost:3000/health | [notifier/README.md](notifier/README.md) |
+| worker | no port: `docker compose logs -f worker` | [api/README.md](api/README.md#reminders-worker) |
 | Postgres | only inside the compose network | |
 
 - Domain glossary: [CONTEXT.md](CONTEXT.md)

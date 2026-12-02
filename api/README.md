@@ -27,7 +27,8 @@ Migrations run automatically when the container starts (`entrypoint.sh` → `ale
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime (default 30). |
 | `NOTIFIER_URL` | Notifier URL inside the compose network. |
 | `INTERNAL_TOKEN` | Secret shared with the notifier (`X-Internal-Token` header). |
-| `REMINDER_WINDOW_HOURS` | A reminder goes out once an Interview is this many hours away (default 24). |
+| `REMINDER_WINDOW_HOURS` | A reminder goes out once an Interview is this many hours away (default 24). Worker only. |
+| `REMINDER_INTERVAL_MINUTES` | How often the worker looks for due reminders (default 15). Worker only. |
 
 ## Tests
 
@@ -67,6 +68,8 @@ app/
   integrations/  Adapters to external systems: notifier client, BackgroundTasks publisher
   models/        SQLAlchemy models
   core/          Config, database, security, dependency wiring and domain-error-to-HTTP mapping
+  main.py        The API (uvicorn)
+  worker.py      The reminders worker (python -m app.worker)
 ```
 
 ### Who commits
@@ -79,6 +82,21 @@ Repositories only `flush` (send the SQL). The service commits once per use case,
 2. In the real app, `publisher` is a `BackgroundTasksEventPublisher`: it schedules `NotifierClient.send` as a background task.
 3. FastAPI sends the `201` response and **then** runs the task, which does `POST /notify` to the notifier.
 4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-direct-http-api-to-notifier.md)).
+
+## Reminders worker
+
+Reminders don't come from a request: the `worker` service in compose runs `python -m app.worker` (`app/worker.py`), built from this same image. Every `REMINDER_INTERVAL_MINUTES` it runs one round of `ReminderService.send_due_reminders()`:
+
+1. It lists the `scheduled` Interviews less than `REMINDER_WINDOW_HOURS` away that weren't notified yet, skipping Job Applications in a final Status.
+2. It sends each reminder with `NotifierClient.send` and **waits** for the answer (no BackgroundTasks here).
+3. Only a delivered one is marked `notified`, with one commit per Interview. A failed one is still due, and the next round tries it again.
+
+Sending before marking means a crash in between sends the same reminder twice; it carries the same `event_id`, and the notifier drops the repeat.
+
+- `docker compose logs -f worker` shows one line per round (`Reminder round: 1 sent, 0 failed`).
+- It doesn't run migrations: it waits for the API to be healthy, and the API only answers once `entrypoint.sh` migrated.
+- `watchfiles` restarts it when a `.py` file changes. `docker compose stop worker` stops it right away: a stop ends the wait between rounds, but never cuts a round short.
+- It assumes a **single** worker. Two would send some reminders twice (only the in-memory dedupe in the notifier would stop them).
 
 ## Outside Docker (optional)
 
