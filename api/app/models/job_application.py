@@ -9,6 +9,7 @@ from app.models.base import Base
 
 if TYPE_CHECKING:
     from app.models.interview import Interview
+    from app.models.user import User
 
 
 class ApplicationStatus(StrEnum):
@@ -29,6 +30,8 @@ class JobApplication(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Only the ORM side: it doesn't change the table. Used to address Notifications.
+    owner: Mapped["User"] = relationship()
     company: Mapped[str] = mapped_column(String(200))
     position: Mapped[str] = mapped_column(String(200))
     status: Mapped[ApplicationStatus] = mapped_column(

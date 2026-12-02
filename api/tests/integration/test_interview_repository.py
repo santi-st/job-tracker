@@ -302,3 +302,121 @@ async def test_next_takes_one_query_for_any_number_of_applications(repo, session
     event.remove(connection, "before_cursor_execute", record)
 
     assert len(queries) == 1
+
+
+# --- next_due_reminder. The window goes from BASE_DATE to one day later. ---
+
+WINDOW = {"due_from": BASE_DATE, "due_until": BASE_DATE + timedelta(days=1)}
+OPEN = [ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEWING, ApplicationStatus.OFFER]
+
+
+async def next_due(repo, *, open_statuses=OPEN, after_id=0, **window):
+    return await repo.next_due_reminder(
+        **(WINDOW | window), open_statuses=open_statuses, after_id=after_id
+    )
+
+
+async def add_at(session, application, offset: timedelta, **fields):
+    interview = Interview(application_id=application.id, scheduled_at=BASE_DATE + offset, **fields)
+    session.add(interview)
+    await session.flush()
+    return interview
+
+
+async def test_due_reminder_is_a_scheduled_interview_inside_the_window(repo, session, application):
+    interview = await add_at(session, application, timedelta(hours=3))
+
+    assert await next_due(repo) == interview
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [timedelta(0), timedelta(days=1)],
+    ids=["starts right now", "exactly at the end of the window"],
+)
+async def test_due_reminder_includes_both_ends_of_the_window(repo, session, application, offset):
+    interview = await add_at(session, application, offset)
+
+    assert await next_due(repo) == interview
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [-timedelta(microseconds=1), timedelta(days=1, microseconds=1)],
+    ids=["already started", "too far ahead"],
+)
+async def test_due_reminder_excludes_interviews_outside_the_window(
+    repo, session, application, offset
+):
+    await add_at(session, application, offset)
+
+    assert await next_due(repo) is None
+
+
+@pytest.mark.parametrize("status", [InterviewStatus.COMPLETED, InterviewStatus.CANCELLED])
+async def test_due_reminder_excludes_interviews_that_are_not_scheduled(
+    repo, session, application, status
+):
+    await add_at(session, application, timedelta(hours=3), status=status)
+
+    assert await next_due(repo) is None
+
+
+async def test_due_reminder_only_looks_at_the_given_application_statuses(
+    repo, session, application
+):
+    # `application` is `applied`: which statuses count as open is the service's decision.
+    interview = await add_at(session, application, timedelta(hours=3))
+
+    assert await next_due(repo, open_statuses=[ApplicationStatus.INTERVIEWING]) is None
+    assert await next_due(repo, open_statuses=[ApplicationStatus.APPLIED]) == interview
+
+
+async def test_due_reminder_excludes_interviews_already_reminded_for_their_date(
+    repo, session, application
+):
+    date = BASE_DATE + timedelta(hours=3)
+    await add_at(session, application, timedelta(hours=3), reminded_for=date)
+
+    assert await next_due(repo) is None
+
+
+async def test_due_reminder_includes_interviews_reminded_for_another_date(
+    repo, session, application
+):
+    # Rescheduled after the reminder: the old one was for a date that no longer applies.
+    interview = await add_at(
+        session, application, timedelta(hours=3), reminded_for=BASE_DATE + timedelta(days=5)
+    )
+
+    assert await next_due(repo) == interview
+
+
+async def test_due_reminder_goes_by_id_and_starts_after_the_given_one(repo, session, application):
+    # Explicit ids, inserted in reverse: insertion order must not decide the result.
+    second = await add_at(session, application, timedelta(hours=1), id=900_002)
+    first = await add_at(session, application, timedelta(hours=2), id=900_001)
+
+    assert await next_due(repo) == first
+    assert await next_due(repo, after_id=first.id) == second
+    assert await next_due(repo, after_id=second.id) is None
+
+
+async def test_due_reminder_includes_every_owner(repo, session, stranger, application):
+    # The worker acts for nobody in particular: it reminds every User.
+    theirs = await create_application(session, stranger)
+    interview = await add_at(session, theirs, timedelta(hours=3))
+
+    assert await next_due(repo) == interview
+
+
+async def test_due_reminder_comes_with_its_application_and_owner(repo, session, application):
+    await add_at(session, application, timedelta(hours=3))
+    # Forget what's in memory: whatever isn't loaded by the query itself would need a lazy
+    # load, which async SQLAlchemy doesn't do (MissingGreenlet).
+    session.expunge_all()
+
+    interview = await next_due(repo)
+
+    assert interview.application.company == "Acme"
+    assert interview.application.owner.email == "ana@example.com"
