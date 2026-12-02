@@ -16,9 +16,10 @@ const applicationStatusSchema = z.enum([
 // Envelope shared by every Event (BaseEvent in the API). `.extend()` returns a NEW
 // schema with the extra fields: it's zod's version of inheriting from a Pydantic model.
 const baseEventSchema = z.object({
-  event_id: z.string().uuid(),
-  occurred_at: z.string().datetime({ offset: true }),
-  recipient: z.object({ email: z.string().email() }),
+  // z.uuid() checks the RFC 9562 version and variant bits: uuid4 and uuid5 both pass.
+  event_id: z.uuid(),
+  occurred_at: z.iso.datetime({ offset: true }),
+  recipient: z.object({ email: z.email() }),
 });
 
 const applicationCreatedEventSchema = baseEventSchema.extend({
@@ -50,7 +51,7 @@ const interviewReminderEventSchema = baseEventSchema.extend({
     interview_id: z.number().int().positive(),
     company: z.string().min(1),
     position: z.string().min(1),
-    scheduled_at: z.string().datetime({ offset: true }),
+    scheduled_at: z.iso.datetime({ offset: true }),
   }),
 });
 

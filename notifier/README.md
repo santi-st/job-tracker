@@ -35,7 +35,10 @@ docker compose exec notifier npm test                 # Vitest
 docker compose exec notifier npm test -- --coverage
 docker compose exec notifier npm run typecheck        # tsc --noEmit
 docker compose exec notifier npm run lint             # ESLint (includes complexity ≤ 10)
+docker compose exec notifier npm run duplication      # jscpd: blocks of 5+ repeated lines
 ```
+
+`package.json` has an `overrides` entry: it forces nodemon's `minimatch` to `^11.0.8`. The latest nodemon (3.1.14) still asks for `minimatch ^10`, which has a moderate advisory (GHSA-g3hv-75wg-m249); version 11 fixes it and nodemon works with it. Drop the override once nodemon depends on a fixed version (`npm audit` will say so).
 
 If you change dependencies in `package.json`, rebuild the image: `docker compose up --build notifier`. `node_modules` lives in an anonymous volume, not on your disk. To stop compose from reusing the old volume, use `docker compose up --build --renew-anon-volumes notifier`.
 
