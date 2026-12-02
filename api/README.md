@@ -91,7 +91,7 @@ Reminders don't come from a request: the `worker` service in compose runs `pytho
 2. It sends each reminder with `NotifierClient.send` and **waits** for the answer (no BackgroundTasks here).
 3. Only a delivered one is marked `notified`, with one commit per Interview. A failed one is still due, and the next round tries it again.
 
-Sending before marking means a crash in between sends the same reminder twice; it carries the same `event_id`, and the notifier drops the repeat.
+Sending before marking means a crash in between sends the same reminder twice; it carries the same `event_id`, and the notifier drops the repeat ([ADR 0004](../docs/adr/0004-reminders-worker-at-least-once.md)).
 
 - `docker compose logs -f worker` shows one line per round (`Reminder round: 1 sent, 0 failed`).
 - It doesn't run migrations: it waits for the API to be healthy, and the API only answers once `entrypoint.sh` migrated.

@@ -11,13 +11,9 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from sqlalchemy import delete, select, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy import select, text
 
-from app.core.database import get_session
 from app.integrations.clock import SystemClock
-from app.main import app
 from app.models import ApplicationStatus, JobApplication, User
 from app.models.interview import Interview, InterviewStatus
 from app.repositories.interview_repository import InterviewRepository
@@ -28,30 +24,10 @@ from app.schemas.job_application import JobApplicationUpdate
 from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
 from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
-from tests.integration.conftest import FakeEventPublisher, _test_database_url, register_and_login
+from tests.integration.conftest import FakeEventPublisher, register_and_login
 
 NEW_APPLICATION = {"company": "Acme", "position": "Backend Engineer"}
 TIMEOUT_SECONDS = 5
-
-
-@pytest.fixture
-async def sessions():
-    engine = create_async_engine(_test_database_url(), poolclass=NullPool)
-    yield async_sessionmaker(engine, expire_on_commit=False)
-    async with engine.begin() as connection:
-        await connection.execute(delete(User))  # cascades to everything they own
-    await engine.dispose()
-
-
-@pytest.fixture
-async def real_client(client, sessions):
-    async def new_session_per_request():
-        async with sessions() as session:
-            yield session
-
-    # `client` clears the overrides when it finishes.
-    app.dependency_overrides[get_session] = new_session_per_request
-    return client
 
 
 async def create_application(client: httpx.AsyncClient, headers) -> int:

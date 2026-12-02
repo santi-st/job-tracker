@@ -12,19 +12,22 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from functools import partial
 
-from app.core.config import Settings, get_settings
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import get_settings
 from app.core.database import get_engine, get_sessionmaker
 from app.core.deps import get_notifier_client
 from app.core.logging_config import configure_logging
 from app.integrations.clock import SystemClock
 from app.repositories.interview_repository import InterviewRepository
-from app.services.reminder_service import ReminderService
+from app.services.ports import EventSender
+from app.services.reminder_service import ReminderRound, ReminderService
 
 logger = logging.getLogger(__name__)
 
 
 async def run_forever(
-    run_round: Callable[[], Awaitable[None]], *, interval: float, stop: asyncio.Event
+    run_round: Callable[[], Awaitable[object]], *, interval: float, stop: asyncio.Event
 ) -> None:
     """Runs a round every `interval` seconds until `stop` is set.
 
@@ -51,18 +54,19 @@ async def _wait_unless_stopped(stop: asyncio.Event, seconds: float) -> None:
         pass  # The interval passed without a stop: time for the next round.
 
 
-async def run_round(settings: Settings) -> None:
+async def run_round(
+    sessions: async_sessionmaker[AsyncSession], sender: EventSender, *, window: timedelta
+) -> ReminderRound:
+    """One round with the real collaborators. The database and the notifier come in as
+    parameters, so the end-to-end test points them at the test ones."""
     # A new session per round: nothing loaded in one round is reused, stale, in the next.
-    async with get_sessionmaker()() as session:
+    async with sessions() as session:
         service = ReminderService(
-            InterviewRepository(session),
-            session,
-            get_notifier_client(settings),
-            SystemClock(),
-            window=timedelta(hours=settings.reminder_window_hours),
+            InterviewRepository(session), session, sender, SystemClock(), window=window
         )
         result = await service.send_due_reminders()
     logger.info("Reminder round: %d sent, %d failed", result.sent, result.failed)
+    return result
 
 
 async def main() -> None:
@@ -81,7 +85,12 @@ async def main() -> None:
         settings.reminder_window_hours,
     )
     await run_forever(
-        partial(run_round, settings),
+        partial(
+            run_round,
+            get_sessionmaker(),
+            get_notifier_client(settings),
+            window=timedelta(hours=settings.reminder_window_hours),
+        ),
         interval=settings.reminder_interval_minutes * 60,
         stop=stop,
     )
