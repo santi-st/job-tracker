@@ -7,7 +7,7 @@ import { createNotificationService } from './services/notification.service.ts';
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
-const notificationService = createNotificationService({ logger });
+const notificationService = createNotificationService({ logger, timeZone: config.TIME_ZONE });
 const app = createApp({ internalToken: config.INTERNAL_TOKEN, logger, notificationService });
 
 // listen() doesn't block: it registers the socket in the event loop and returns right away.

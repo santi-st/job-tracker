@@ -1,32 +1,50 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../src/config/logger.ts';
 import { createNotificationService, renderMessage } from '../../src/services/notification.service.ts';
-import { makeEvent, makeStatusChangedEvent } from '../fixtures.ts';
+import { makeEvent, makeReminderEvent, makeStatusChangedEvent } from '../fixtures.ts';
+
+const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 function makeService() {
   // Logger mock: we only care about `info`, the rest of the Logger isn't used.
   const logger = { info: vi.fn() } as unknown as Logger;
+  // A new id on each call, like randomUUID: tells two Notifications apart.
+  let count = 0;
   const service = createNotificationService({
     logger,
+    timeZone: TIME_ZONE,
     now: () => new Date('2026-11-29T15:00:00Z'),
-    newId: () => 'notification-1',
+    newId: () => `notification-${++count}`,
   });
   return { service, logger };
 }
 
 describe('renderMessage', () => {
   it('mentions company and position for application.created', () => {
-    const message = renderMessage(makeEvent());
+    const message = renderMessage(makeEvent(), TIME_ZONE);
 
     expect(message.subject).toBe('New job application: Acme');
     expect(message.body).toContain('Backend Engineer at Acme');
   });
 
   it('mentions both statuses for application.status_changed', () => {
-    const message = renderMessage(makeStatusChangedEvent());
+    const message = renderMessage(makeStatusChangedEvent(), TIME_ZONE);
 
     expect(message.subject).toBe('Job application updated: Acme');
     expect(message.body).toBe('Backend Engineer at Acme went from interviewing to offer.');
+  });
+
+  it('mentions company and position for interview.reminder', () => {
+    const message = renderMessage(makeReminderEvent(), TIME_ZONE);
+
+    expect(message.subject).toBe('Upcoming interview: Acme');
+    expect(message.body).toContain('Backend Engineer at Acme');
+  });
+
+  it('shows the interview time in the configured time zone', () => {
+    // The Event carries 18:00 UTC; the User reads it in their own clock.
+    expect(renderMessage(makeReminderEvent(), TIME_ZONE).body).toContain('Dec 3, 2026, 15:00');
+    expect(renderMessage(makeReminderEvent(), 'Europe/Madrid').body).toContain('Dec 3, 2026, 19:00');
   });
 });
 
@@ -61,5 +79,38 @@ describe('notificationService.notify', () => {
     const notification = await service.notify(makeEvent());
 
     expect(logger.info).toHaveBeenCalledWith({ notification }, 'notification sent');
+  });
+});
+
+describe('notificationService.notify with a repeated event', () => {
+  it('returns the notification already sent for that event', async () => {
+    const { service } = makeService();
+    const first = await service.notify(makeReminderEvent());
+
+    const second = await service.notify(makeReminderEvent());
+
+    expect(second).toBe(first);
+  });
+
+  it('does not send it again', async () => {
+    const { service, logger } = makeService();
+    await service.notify(makeReminderEvent());
+
+    await service.notify(makeReminderEvent());
+
+    expect(logger.info).toHaveBeenCalledTimes(2);
+    expect(logger.info).toHaveBeenLastCalledWith(
+      { eventId: makeReminderEvent().event_id },
+      'duplicate event ignored',
+    );
+  });
+
+  it('still sends events with a different id', async () => {
+    const { service } = makeService();
+    const first = await service.notify(makeEvent());
+
+    const second = await service.notify(makeStatusChangedEvent());
+
+    expect(second.id).not.toBe(first.id);
   });
 });

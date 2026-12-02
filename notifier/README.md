@@ -24,6 +24,7 @@ Follow the logs with `docker compose logs -f notifier`.
 | `PORT` | HTTP port (default 3000). |
 | `INTERNAL_TOKEN` | Secret the API must send in `X-Internal-Token` (at least 16 characters). |
 | `LOG_LEVEL` | pino log level (default `info`). |
+| `TIME_ZONE` | IANA time zone the reminders show the Interview time in (default `America/Argentina/Buenos_Aires`). An unknown one stops the process at startup. |
 
 They are validated with zod at startup (`src/config/env.ts`): if one is missing, the process won't start.
 
@@ -69,6 +70,12 @@ src/
 ```
 
 A request to `POST /notify` goes through `express.json()` → `requireInternalToken` → `validateBody(eventSchema)` → controller → `notificationService.notify`. If anything throws, Express skips the rest and jumps straight to `errorHandler`.
+
+## Repeated Events
+
+The service remembers the `event_id` of every Notification it sent, in a `Map` in memory. An Event that arrives again gets the same `202` and the same `notification_id`, but nothing is sent. This matters for `interview.reminder`: the API sends it first and marks the Interview afterwards, so a crash in between sends it twice, always with the same id.
+
+The `Map` is lost when the process restarts (a repeat that arrives after a restart is sent again) and it never shrinks. Both are fine for one person's job search; persistence would fix them.
 
 ## Outside Docker (optional)
 

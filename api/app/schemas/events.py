@@ -6,7 +6,7 @@ If one changes, the other must change too.
 
 from datetime import UTC, datetime
 from typing import Annotated, Literal
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -49,7 +49,38 @@ class ApplicationStatusChangedEvent(BaseEvent):
     data: ApplicationStatusChangedData
 
 
+class InterviewReminderData(BaseModel):
+    application_id: int
+    interview_id: int
+    company: str
+    position: str
+    scheduled_at: datetime
+
+
+class InterviewReminderEvent(BaseEvent):
+    """Sent by the worker, not by a request: its `event_id` comes from reminder_event_id."""
+
+    type: Literal["interview.reminder"] = "interview.reminder"
+    data: InterviewReminderData
+
+
+# Fixed forever: changing it would change every reminder id.
+_REMINDER_NAMESPACE = UUID("3b0d6f2e-8c4a-4e1b-9f7d-2a5c8e1b6d40")
+
+
+def reminder_event_id(interview_id: int, scheduled_at: datetime) -> UUID:
+    """The same id for every send of one Interview's reminder for one date.
+
+    The worker sends first and marks the Interview afterwards (at-least-once), so a
+    reminder can be sent twice; the notifier drops the repeated id. A new date is a new
+    Reminder, so it gets a new id. The date goes in as UTC: the same instant in another
+    time zone is the same date.
+    """
+    return uuid5(_REMINDER_NAMESPACE, f"{interview_id}:{scheduled_at.astimezone(UTC).isoformat()}")
+
+
 # `type` tells which Event it is (mirrors the notifier's z.discriminatedUnion).
 Event = Annotated[
-    ApplicationCreatedEvent | ApplicationStatusChangedEvent, Field(discriminator="type")
+    ApplicationCreatedEvent | ApplicationStatusChangedEvent | InterviewReminderEvent,
+    Field(discriminator="type"),
 ]

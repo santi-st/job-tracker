@@ -41,11 +41,25 @@ const applicationStatusChangedEventSchema = baseEventSchema.extend({
   }),
 });
 
+// Sent by the API's worker shortly before the Interview. `scheduled_at` must carry its
+// offset: without it the instant is ambiguous (Pydantic sends UTC as `...Z`).
+const interviewReminderEventSchema = baseEventSchema.extend({
+  type: z.literal('interview.reminder'),
+  data: z.object({
+    application_id: z.number().int().positive(),
+    interview_id: z.number().int().positive(),
+    company: z.string().min(1),
+    position: z.string().min(1),
+    scheduled_at: z.string().datetime({ offset: true }),
+  }),
+});
+
 // Union discriminated by `type`: zod picks which schema to apply by looking at that field,
 // and TypeScript can narrow with a `switch (event.type)`.
 export const eventSchema = z.discriminatedUnion('type', [
   applicationCreatedEventSchema,
   applicationStatusChangedEventSchema,
+  interviewReminderEventSchema,
 ]);
 
 export type NotificationEvent = z.infer<typeof eventSchema>;

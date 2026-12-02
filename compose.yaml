@@ -57,6 +57,7 @@ services:
       PORT: 3000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TIME_ZONE: ${TIME_ZONE:-America/Argentina/Buenos_Aires}
     # Exposed to the host only so we can hit it with curl while learning.
     ports:
       - "3000:3000"
