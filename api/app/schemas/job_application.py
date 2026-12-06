@@ -36,6 +36,18 @@ JobUrl = Annotated[str, StringConstraints(max_length=2048), AfterValidator(_vali
 
 
 class JobApplicationCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "company": "Acme",
+                    "position": "Senior Python Engineer",
+                    "job_url": "https://acme.example/jobs/42",
+                }
+            ]
+        }
+    )
+
     company: CompanyName
     position: PositionTitle
     status: ApplicationStatus = ApplicationStatus.APPLIED
@@ -47,6 +59,8 @@ class JobApplicationUpdate(BaseModel):
 
     Read it with `model_dump(exclude_unset=True)`: a field left out isn't in the result.
     """
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"status": "interviewing"}]})
 
     company: CompanyName = not_sent()
     position: PositionTitle = not_sent()

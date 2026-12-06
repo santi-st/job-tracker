@@ -2,7 +2,13 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.core.security import TokenConfig, create_access_token, decode_access_token, hash_password
+from app.core.security import (
+    DUMMY_PASSWORD_HASH,
+    TokenConfig,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+)
 from app.models.user import User
 from app.repositories.exceptions import DuplicateEntryError
 from app.repositories.user_repository import UserRepository
@@ -115,6 +121,18 @@ async def test_authenticate_rejects_wrong_password(service, users):
 async def test_authenticate_rejects_unknown_email(service):
     with pytest.raises(InvalidCredentialsError):
         await service.authenticate("nobody@example.com", "whatever")
+
+
+async def test_authenticate_unknown_email_still_checks_a_password(service, monkeypatch):
+    # Otherwise "unknown email" answers in ~1 ms and "wrong password" in ~50 ms (argon2):
+    # timing the 401 would tell which emails are registered.
+    verify = AsyncMock(return_value=False)
+    monkeypatch.setattr("app.services.auth_service.verify_password", verify)
+
+    with pytest.raises(InvalidCredentialsError):
+        await service.authenticate("nobody@example.com", "whatever")
+
+    verify.assert_awaited_once_with("whatever", DUMMY_PASSWORD_HASH)
 
 
 async def test_get_user_from_token_returns_the_token_owner(service, users):

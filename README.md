@@ -14,5 +14,7 @@ docker compose up --build
 | worker | no port: `docker compose logs -f worker` | [api/README.md](api/README.md#reminders-worker) |
 | Postgres | only inside the compose network | |
 
+- Architecture overview (diagrams + rationale): [docs/architecture.md](docs/architecture.md)
 - Domain glossary: [CONTEXT.md](CONTEXT.md)
 - Architecture decisions: [docs/adr/](docs/adr/)
+- FastAPI vs Django REST Framework, through this API: [api/docs/fastapi-vs-drf.md](api/docs/fastapi-vs-drf.md)

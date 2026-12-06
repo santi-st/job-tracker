@@ -56,7 +56,10 @@ async def test_patch_with_invalid_status_transition_returns_409(client):
     )
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Cannot change status from applied to offer"}
+    assert response.json() == {
+        "code": "invalid_status_transition",
+        "detail": "Cannot change status from applied to offer",
+    }
 
 
 async def test_patch_publishes_status_changed_event_with_both_statuses(client, published_events):
