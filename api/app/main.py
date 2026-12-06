@@ -19,4 +19,5 @@ app.include_router(interviews.router)
 
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
+    """Liveness check, used by Docker Compose's healthcheck. Needs no token."""
     return {"status": "ok"}

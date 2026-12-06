@@ -4,6 +4,15 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserCreate(BaseModel):
+    # `examples` ends up in the OpenAPI schema: Swagger pre-fills "Try it out" with it.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"email": "ana@example.com", "password": "s3cret-pass", "full_name": "Ana"}
+            ]
+        }
+    )
+
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=200)

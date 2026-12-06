@@ -20,6 +20,11 @@ ScheduledAt = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 
 
 class InterviewCreate(BaseModel):
+    # The offset is required: "-03:00" is Buenos Aires. Stored and returned in UTC.
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"scheduled_at": "2026-12-10T15:00:00-03:00"}]}
+    )
+
     scheduled_at: ScheduledAt
 
 
