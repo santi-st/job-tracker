@@ -86,6 +86,18 @@ Repositories only `flush` (send the SQL). The service commits once per use case,
 3. FastAPI sends the `201` response and **then** runs the task, which does `POST /notify` to the notifier.
 4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-direct-http-api-to-notifier.md)).
 
+## Errors
+
+Every error has the same body. Clients branch on `code`, which is stable; `detail` is for humans and may change.
+
+```json
+{ "code": "invalid_status_transition", "detail": "Cannot change status from applied to offer" }
+```
+
+A 422 adds `errors`, one entry per field (`loc`, `msg`, `type`), and never echoes what was sent. The status and code of each domain error live in one table, `HTTP_ERRORS` in `app/core/errors.py`. The OpenAPI document at `/docs` is built from that same table, so each endpoint lists the codes it can return. A new `DomainError` without an entry there fails `tests/unit/test_errors.py`.
+
+How this compares with DRF (serializers, permissions, errors, OpenAPI, async): [docs/fastapi-vs-drf.md](docs/fastapi-vs-drf.md).
+
 ## Reminders worker
 
 Reminders don't come from a request: the `worker` service in compose runs `python -m app.worker` (`app/worker.py`), built from this same image. Every `REMINDER_INTERVAL_MINUTES` it runs one round of `ReminderService.send_due_reminders()`:

@@ -4,6 +4,6 @@ The API uses async SQLAlchemy 2.0 with `asyncpg` and `async def` endpoints, inst
 
 ## Consequences
 
-- There's no lazy loading: relationships are loaded explicitly (`selectinload`), and accessing an unloaded relationship fails instead of firing a hidden query.
+- There's no lazy loading: related data is fetched with explicit queries (for example, `next_by_application` gets the next Interview of every listed Job Application at once), and accessing an unloaded relationship fails instead of firing a hidden query.
 - A blocking call inside an `async def` (sync library, `time.sleep`) stalls the whole event loop. Check this with every new dependency.
 - Tests need `pytest-asyncio` and async session fixtures.

@@ -2,7 +2,7 @@
 
 What the system is made of, how the parts talk to each other, and **why each part is there**. The detailed trade-offs live in the ADRs ([docs/adr/](adr/)); the domain terms (Job Application, Interview, Reminder, Event…) are defined in [CONTEXT.md](../CONTEXT.md).
 
-State as of the end of stage 3 (Node solidity).
+State as of stage 4 (FastAPI solidity).
 
 ## 1. The big picture (containers)
 
@@ -82,9 +82,10 @@ The rule from `CLAUDE.md`, made concrete:
 
 ### Why each piece is there
 
-- **`schemas/` separate from `models/`.** The SQLAlchemy model is persistence; the schema is the public contract. Keeping them apart means a column can be added or renamed without silently changing the API, and fields like `password_hash` can never leak. `schemas/events.py` is a second contract: the one with the notifier (mirrored in zod on the other side).
-- **`services/` don't know HTTP or SQL.** They raise domain exceptions (`services/exceptions.py`) that `core/errors.py` maps to HTTP codes, and they ask repositories for data instead of building queries. That's what makes them unit-testable with mocked repositories (fast, no database).
+- **`schemas/` separate from `models/`.** The SQLAlchemy model is persistence; the schema is the public contract. Keeping them apart means a column can be added or renamed without silently changing the API, and fields like `hashed_password` can never leak. `schemas/events.py` is a second contract: the one with the notifier (mirrored in zod on the other side).
+- **`services/` don't know HTTP or SQL.** They raise domain exceptions (`services/exceptions.py`) that `core/errors.py` maps to an HTTP status and a stable `code`, and they ask repositories for data instead of building queries. That's what makes them unit-testable with mocked repositories (fast, no database).
 - **`repositories/` only `flush`, services `commit`.** One commit per use case, decided by the service, so it can write through several repositories atomically and publish Events *only after* the commit — otherwise the notifier could announce something that was rolled back. See [ADR 0003](adr/0003-explicit-commit-in-services.md).
+- **One error body: `{"code", "detail"}`.** `core/errors.py` has four handlers (domain errors, Starlette's 404/405, validation 422 with `errors`, unhandled 500) so a client never has to guess the shape. The `HTTP_ERRORS` table is also what `routers/responses.py` reads to document each endpoint's errors in OpenAPI, so the docs can't drift from the behavior. More in [api/docs/fastapi-vs-drf.md](../api/docs/fastapi-vs-drf.md).
 - **`ports.py` (hexagonal, lite).** Services depend on small `Protocol`s, not on httpx or FastAPI:
   - `UnitOfWork` — fulfilled directly by `AsyncSession` (it already has `commit()`), no adapter needed.
   - `EventPublisher` — fire-and-forget, used by request-driven use cases.
@@ -94,7 +95,7 @@ The rule from `CLAUDE.md`, made concrete:
   Two ports for "send an Event" isn't duplication: they encode two different guarantees (don't care vs. must know).
 - **`integrations/`** are the adapters for those ports: `NotifierClient` (httpx, never raises, returns `bool`), `BackgroundTasksEventPublisher` (schedules the send after the response), `SystemClock`.
 - **`core/deps.py` is the only place that knows the concrete classes.** It builds each service per request with FastAPI's `Depends`. Important detail: the *same* `AsyncSession` is passed as the repositories' connection and as the service's `UnitOfWork`, or the commit wouldn't cover what the repositories wrote.
-- **Async SQLAlchemy + asyncpg.** Not because the load needs it, but to learn FastAPI's concurrency model and compare it with Node's event loop. The price: no lazy loading (explicit `selectinload`) and care with blocking calls. See [ADR 0002](adr/0002-sqlalchemy-async.md).
+- **Async SQLAlchemy + asyncpg.** Not because the load needs it, but to learn FastAPI's concurrency model and compare it with Node's event loop. The price: no lazy loading (related data comes from explicit queries) and care with blocking calls. See [ADR 0002](adr/0002-sqlalchemy-async.md).
 - **`worker.py`** reuses `ReminderService`, `InterviewRepository` and `NotifierClient` as they are — the layering is what makes a second entry point (not HTTP) cheap.
 
 ## 3. Inside the notifier: layers and the request pipeline
@@ -169,7 +170,7 @@ sequenceDiagram
 
     loop every 15 min
         W->>RS: send_due_reminders()
-        RS->>DB: scheduled, not notified, < 24 h away, open Job Application
+        RS->>DB: scheduled, not notified, in the next 24 h, open Job Application
         loop each due Interview
             RS->>N: POST /notify (event_id = uuid5(interview, date))
             alt delivered
@@ -194,8 +195,9 @@ See [ADR 0004](adr/0004-reminders-worker-at-least-once.md).
 
 ## 5. Security between parts
 
-- **User → API:** JWT (`/auth/login`, `OAuth2PasswordBearer`), with expiration. Ownership is enforced in repositories/services: another User's Job Application simply "doesn't exist" (404, not 403).
-- **API/worker → notifier:** a shared secret in the `X-Internal-Token` header (`INTERNAL_TOKEN`, ≥ 16 chars). Enough for two services on a private compose network; the notifier port is exposed to the host only for learning with curl.
+- **User → API:** JWT (`/auth/login`, `OAuth2PasswordBearer`), with expiration. A missing token and an invalid one are the same `not_authenticated` error. Ownership is enforced in repositories/services: another User's Job Application simply "doesn't exist" (404, not 403).
+- **Login doesn't reveal which emails exist:** an unknown email still verifies the password against a dummy argon2 hash, so it takes as long as a wrong password (as Django's `ModelBackend` does).
+- **API/worker → notifier:** a shared secret in the `X-Internal-Token` header (`INTERNAL_TOKEN`; the notifier refuses to start if it's shorter than 16 chars). Enough for two services on a private compose network; the notifier port is exposed to the host only for learning with curl.
 - **Postgres** has no published port.
 
 ## 6. Known limits (on purpose) and what would change them
@@ -207,6 +209,8 @@ See [ADR 0004](adr/0004-reminders-worker-at-least-once.md).
 | Notifier dedupe lives in memory. | A restart rarely coincides with a duplicate. | The notifier gets its own storage. | Persist sent `event_id`s. |
 | Single worker assumed. | One person's job search. | Running more than one worker. | `SELECT … FOR UPDATE SKIP LOCKED`. |
 | "Sending" a Notification = a log line. | Stage 1 goal was the flow, not the channel. | A real email/push is wanted. | A sender adapter inside the notifier service (already `async`). |
+| No rate limiting on `/auth/login`. | One user, a learning project. The timing fix already hides which emails exist. | The API is exposed to the internet. | A Redis-backed limiter (DRF's `throttle_classes` equivalent). |
+| `/auth/register` answers 409 for an existing email. | Same as a default Django setup. | Account enumeration matters. | Email confirmation ("if the account doesn't exist, we sent you a link"). |
 | `Note` entity from `CLAUDE.md` isn't built yet. | Interviews and Reminders came first. | — | New model/repo/service/router following the same layers. |
 
 ## 7. How the architecture is kept honest
