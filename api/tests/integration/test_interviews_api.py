@@ -78,7 +78,8 @@ async def test_create_in_a_closed_application_returns_409(new_application, sched
 
     assert response.status_code == 409
     assert response.json() == {
-        "detail": "Cannot schedule an interview: the job application is rejected"
+        "code": "application_closed",
+        "detail": "Cannot schedule an interview: the job application is rejected",
     }
 
 
@@ -127,7 +128,10 @@ async def test_patch_that_breaks_a_rule_returns_409(client, headers, interview):
     response = await client.patch(interview, json={"scheduled_at": OTHER_DATE}, headers=headers)
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Cannot reschedule an interview that is completed"}
+    assert response.json() == {
+        "code": "interview_not_scheduled",
+        "detail": "Cannot reschedule an interview that is completed",
+    }
 
 
 async def test_patch_with_null_returns_422(client, headers, interview):

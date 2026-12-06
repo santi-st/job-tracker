@@ -21,6 +21,7 @@ from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.exceptions import NotAuthenticatedError
 from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
 from app.services.ports import Clock, EventPublisher
@@ -29,7 +30,9 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 # tokenUrl tells Swagger where the login is, for the "Authorize" button.
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+# auto_error=False: without a token it returns None instead of raising its own
+# HTTPException, so a missing token and an invalid one end up as the same domain error.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
@@ -93,8 +96,10 @@ InterviewServiceDep = Annotated[InterviewService, Depends(get_interview_service)
 
 
 async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)], auth: AuthServiceDep
+    token: Annotated[str | None, Depends(oauth2_scheme)], auth: AuthServiceDep
 ) -> User:
+    if token is None:
+        raise NotAuthenticatedError()
     return await auth.get_user_from_token(token)
 
 
