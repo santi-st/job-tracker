@@ -1,4 +1,5 @@
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     InvalidTokenError,
     TokenConfig,
     create_access_token,
@@ -50,7 +51,13 @@ class AuthService:
     async def authenticate(self, email: str, password: str) -> str:
         """Validates credentials and returns an access token."""
         user = await self._users.get_by_email(normalize_email(email))
-        if user is None or not await verify_password(password, user.hashed_password):
+        # Pay for a password check even when the email doesn't exist. Without it, an unknown
+        # email answers almost instantly and a known one takes the time of argon2: the same
+        # 401, but its timing would reveal which emails are registered. (Django's
+        # ModelBackend does the same.)
+        hashed = user.hashed_password if user is not None else DUMMY_PASSWORD_HASH
+        password_ok = await verify_password(password, hashed)
+        if user is None or not password_ok:
             raise InvalidCredentialsError()
         return create_access_token(str(user.id), self._token_config)
 

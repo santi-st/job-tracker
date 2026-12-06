@@ -1,6 +1,7 @@
 """Cryptographic primitives: password hashing and JWT. No domain knowledge."""
 
 import asyncio
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -8,6 +9,11 @@ import jwt
 from pwdlib import PasswordHash
 
 _password_hash = PasswordHash.recommended()  # argon2id
+
+# A hash of a random password nobody knows, with the same parameters as the real ones.
+# Verifying against it costs exactly as much as verifying a real password, which is the
+# point: see AuthService.authenticate. Computed once, at import (~tens of ms).
+DUMMY_PASSWORD_HASH = _password_hash.hash(secrets.token_urlsafe(32))
 
 
 class InvalidTokenError(Exception):

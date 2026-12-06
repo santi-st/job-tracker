@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     InvalidTokenError,
     TokenConfig,
     create_access_token,
@@ -26,6 +27,19 @@ async def test_hashed_password_rejects_a_different_password():
     hashed = await hash_password("correct horse")
 
     assert not await verify_password("battery staple", hashed)
+
+
+async def test_dummy_hash_costs_the_same_as_a_real_one():
+    # "$argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>": everything before the salt is the
+    # algorithm and its cost. Same cost, same time to verify.
+    real = await hash_password("correct horse")
+
+    assert DUMMY_PASSWORD_HASH.rsplit("$", 2)[0] == real.rsplit("$", 2)[0]
+
+
+async def test_dummy_hash_never_verifies():
+    # Nobody knows the password behind it: not even an empty one matches.
+    assert not await verify_password("", DUMMY_PASSWORD_HASH)
 
 
 def test_access_token_round_trips_its_subject():
