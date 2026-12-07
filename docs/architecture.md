@@ -18,7 +18,7 @@ flowchart LR
         db[("<b>db</b><br/>PostgreSQL 17<br/>jobtracker + jobtracker_test")]
     end
 
-    user -- "HTTP + JWT<br/>/auth, /applications, …/interviews" --> api
+    user -- "HTTP + JWT<br/>/auth, /applications, …/interviews, …/notes" --> api
     api -- "SQL (asyncpg)<br/>change + its Event<br/>in one commit" --> db
     worker -- "SQL (asyncpg)<br/>outbox every 5 s<br/>reminders every 15 min" --> db
     worker -- "POST /notify<br/>X-Internal-Token<br/>(awaits the result)" --> notifier
@@ -27,7 +27,7 @@ flowchart LR
 
 | Container | What it does | Why it exists |
 |---|---|---|
-| **api** | The main API: auth (JWT), Job Applications, Interviews. Runs the migrations on startup (`entrypoint.sh`). | It's the system of record and the FastAPI practice ground. All business rules live here. |
+| **api** | The main API: auth (JWT), Job Applications, Interviews, Notes. Runs the migrations on startup (`entrypoint.sh`). | It's the system of record and the FastAPI practice ground. All business rules live here. |
 | **worker** | Two loops in one process: the **outbox relay** (every `OUTBOX_INTERVAL_SECONDS`) delivers the Events the API saved; the **reminders** (every `REMINDER_INTERVAL_MINUTES`) queue a Reminder for each Interview less than `REMINDER_WINDOW_HOURS` away. | Nothing that has to survive a restart or wait for a timer can live in a request. Same code and image as the API (it reuses repositories, services and the notifier client), different process. See [ADR 0004](adr/0004-reminders-worker-at-least-once.md) and [ADR 0005](adr/0005-transactional-outbox.md). |
 | **notifier** | Receives Events, turns them into a Notification (subject + body), drops duplicates, and "sends" it (a log line for now). | Separate on purpose: it's the Node learning zone, and it gives a real case for discussing service-to-service communication. |
 | **db** | PostgreSQL, with a second database (`jobtracker_test`) created by `docker/postgres/10-create-test-db.sh` for the integration tests. | Real Postgres in dev and tests, never SQLite: what's tested is what runs. Only reachable inside the compose network. |
@@ -47,13 +47,13 @@ flowchart TB
     http(["HTTP request"]) --> routers
 
     subgraph app["api/app"]
-        routers["<b>routers/</b><br/>auth · job_applications · interviews<br/><i>pure HTTP</i>"]
+        routers["<b>routers/</b><br/>auth · job_applications · interviews · notes<br/><i>pure HTTP</i>"]
         schemas["<b>schemas/</b><br/>Pydantic in/out contracts<br/>+ Event contracts"]
         deps["<b>core/deps.py</b><br/>wiring (Depends):<br/>builds each service"]
-        services["<b>services/</b><br/>auth · job_application · interview · reminder · outbox_relay<br/>status rules (application_status, interview_status)"]
+        services["<b>services/</b><br/>auth · job_application · interview · note · reminder · outbox_relay<br/>status rules (application_status, interview_status)"]
         ports["<b>services/ports.py</b><br/>UnitOfWork · EventPublisher<br/>EventSender · Clock"]
-        repos["<b>repositories/</b><br/>user · job_application · interview · outbox<br/><i>queries, flush only</i>"]
-        models["<b>models/</b><br/>SQLAlchemy: User, JobApplication,<br/>Interview, OutboxEvent"]
+        repos["<b>repositories/</b><br/>user · job_application · interview · note · outbox<br/><i>queries, flush only</i>"]
+        models["<b>models/</b><br/>SQLAlchemy: User, JobApplication,<br/>Interview, Note, OutboxEvent"]
         integrations["<b>integrations/</b><br/>NotifierClient (httpx)<br/>SystemClock"]
         core["<b>core/</b><br/>config · database · security (JWT)<br/>errors · logging"]
     end
@@ -229,7 +229,6 @@ See [ADR 0004](adr/0004-reminders-worker-at-least-once.md) and [ADR 0005](adr/00
 | "Sending" a Notification = a log line. | Stage 1 goal was the flow, not the channel. | A real email/push is wanted. | A sender adapter inside the notifier service (already `async`). |
 | No rate limiting on `/auth/login`. | One user, a learning project. The timing fix already hides which emails exist. | The API is exposed to the internet. | A Redis-backed limiter (DRF's `throttle_classes` equivalent). |
 | `/auth/register` answers 409 for an existing email. | Same as a default Django setup. | Account enumeration matters. | Email confirmation ("if the account doesn't exist, we sent you a link"). |
-| `Note` entity from `CLAUDE.md` isn't built yet. | Interviews and Reminders came first. | — | New model/repo/service/router following the same layers. |
 
 ## 7. How the architecture is kept honest
 
