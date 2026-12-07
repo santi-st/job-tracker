@@ -21,7 +21,12 @@ class UnitOfWork(Protocol):
 
 class EventPublisher(Protocol):
     def publish(self, event: Event) -> None:
-        """Publishes an Event. Doesn't block or fail because of delivery problems."""
+        """Queues an Event to be delivered once the use case commits.
+
+        Call it BEFORE committing: the adapter is the outbox (ADR 0005), so the Event is
+        saved in the same transaction as the change it announces. Never sends anything
+        itself, so it can't fail because of the notifier.
+        """
         ...
 
 

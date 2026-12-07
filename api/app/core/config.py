@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # a few seconds (0.1) instead of waiting 15 minutes.
     reminder_interval_minutes: float = Field(default=15, gt=0)
 
+    # The outbox relay (ADR 0005): how often it looks for pending Events, how many it
+    # takes per round, and how many failed deliveries before it gives up on one (the waits
+    # between them grow: see retry_delay).
+    outbox_interval_seconds: float = Field(default=5, gt=0)
+    outbox_batch_size: int = Field(default=100, gt=0)
+    outbox_max_attempts: int = Field(default=15, gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

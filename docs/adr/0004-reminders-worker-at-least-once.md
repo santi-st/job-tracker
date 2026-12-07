@@ -1,5 +1,7 @@
 # Reminders are sent by a polling worker, at least once
 
+> **Changed by [ADR 0005](0005-transactional-outbox.md):** the worker no longer sends Reminders itself. A round marks the due Interviews and queues their Reminders in the outbox, in one commit, and the outbox relay delivers them (still at least once, now with backoff). The polling, the window and the stable `event_id` below are unchanged.
+
 A Reminder isn't triggered by a request, so `BackgroundTasks` doesn't fit (ADR 0001 lists scheduled triggers as a signal for something more). A separate `worker` process, built from the API image, polls the database every `REMINDER_INTERVAL_MINUTES` (15) for `scheduled` Interviews less than `REMINDER_WINDOW_HOURS` (24) away with `notified = false`, and sends each one to the notifier over the same direct HTTP call. The `notified` column is the queue: there's still no broker, and no scheduler holding a timer per Interview, so nothing is lost when a process restarts.
 
 For each Interview it sends first and marks it afterwards, one commit per Interview. The other order (mark, then send) would lose the Reminder if sending failed; this one can send it twice if the worker dies between the two steps. A duplicate is the lesser harm, and it's caught: the `event_id` is a uuid5 of the Interview id and its date in UTC, so every send of one Reminder carries the same id, and the notifier drops ids it has already seen. Rescheduling sets `notified` back to false and changes the date, so the new date gets its own Reminder with a new id.

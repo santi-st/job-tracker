@@ -6,7 +6,7 @@ notifier client); routers and services receive what they need already built.
 
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends
+from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,11 +14,11 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.security import TokenConfig
 from app.integrations.clock import SystemClock
-from app.integrations.event_publisher import BackgroundTasksEventPublisher
 from app.integrations.notifier_client import NotifierClient
 from app.models.user import User
 from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
+from app.repositories.outbox_repository import OutboxRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.exceptions import NotAuthenticatedError
@@ -57,11 +57,10 @@ def get_notifier_client(settings: SettingsDep) -> NotifierClient:
     )
 
 
-def get_event_publisher(
-    background_tasks: BackgroundTasks,
-    client: Annotated[NotifierClient, Depends(get_notifier_client)],
-) -> EventPublisher:
-    return BackgroundTasksEventPublisher(background_tasks, client)
+def get_event_publisher(session: SessionDep) -> EventPublisher:
+    # The outbox, on the request's session: FastAPI gives every dependency of one request
+    # the same SessionDep, so the service's commit also writes the Event (ADR 0005).
+    return OutboxRepository(session)
 
 
 def get_clock() -> Clock:

@@ -86,9 +86,10 @@ class JobApplicationService:
 
     async def create(self, owner: User, data: JobApplicationCreate) -> JobApplicationDetails:
         application = await self._applications.create(owner_id=owner.id, **data.model_dump())
-        await self._uow.commit()
-        # Published after committing: we don't announce something that could be rolled back.
+        # Before the commit, on purpose: the publisher is the outbox, so the Event is saved
+        # in the same transaction as the change, or rolled back with it (ADR 0005).
         self._publisher.publish(build_application_created_event(application, owner))
+        await self._uow.commit()
         # It was just created, so it can't have Interviews: no need to look for them.
         return JobApplicationDetails(application, next_interview=None)
 
@@ -124,11 +125,12 @@ class JobApplicationService:
             ensure_valid_transition(previous_status, new_status)
         updated = await self._applications.update(application, changes)
         # Read before committing: if it failed afterwards, the change would be saved but the
-        # client would get an error and the Event would never be published.
+        # client would get an error.
         details = await self._with_details(owner, updated)
-        await self._uow.commit()
         if status_changed:
+            # In the same commit as the change (outbox, ADR 0005).
             self._publisher.publish(build_status_changed_event(updated, owner, previous_status))
+        await self._uow.commit()
         return details
 
     async def delete(self, owner: User, application_id: int) -> None:

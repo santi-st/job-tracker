@@ -1,64 +1,23 @@
 """The whole reminders flow, across both services.
 
-The Interview is created through the API, a worker round runs against the real test
-database and sends to the REAL notifier container. It's the only test that checks the
-Pydantic Event against the notifier's zod contract: they're written twice, by hand, and
-a mismatch makes the notifier answer 400 (so the reminder isn't marked).
+The Interview is created through the API. A reminder round queues the Reminder in the
+outbox, and a relay round sends it to the REAL notifier container. It checks the
+Pydantic Event against the notifier's zod contract: they're written twice, by hand, and a
+mismatch makes the notifier answer 400.
 """
 
-import json
 from datetime import UTC, datetime, timedelta
 
-import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
-from app.core.config import get_settings
 from app.integrations.notifier_client import NotifierClient
+from app.models import OutboxEvent
 from app.models.interview import Interview
-from app.worker import run_round
+from app.worker import run_relay_round, run_reminder_round
 from tests.integration.conftest import register_and_login
 
 WINDOW = timedelta(hours=24)
-
-
-class RecordingTransport(httpx.AsyncBaseTransport):
-    """Sends for real, and keeps what went out and what came back."""
-
-    def __init__(self) -> None:
-        self._real = httpx.AsyncHTTPTransport()
-        self.sent: list[tuple[dict, httpx.Response]] = []
-
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        response = await self._real.handle_async_request(request)
-        await response.aread()
-        self.sent.append((json.loads(request.content), response))
-        return response
-
-    async def aclose(self) -> None:
-        await self._real.aclose()
-
-
-@pytest.fixture
-async def notifier() -> RecordingTransport:
-    settings = get_settings()
-    try:
-        async with httpx.AsyncClient(base_url=settings.notifier_url, timeout=2) as client:
-            await client.get("/health")
-    except httpx.HTTPError:
-        pytest.skip(f"The notifier isn't reachable at {settings.notifier_url}")
-    return RecordingTransport()
-
-
-@pytest.fixture
-def sender(notifier) -> NotifierClient:
-    settings = get_settings()
-    return NotifierClient(
-        base_url=settings.notifier_url,
-        internal_token=settings.internal_token,
-        timeout_seconds=settings.notifier_timeout_seconds,
-        transport=notifier,
-    )
 
 
 @pytest.fixture
@@ -85,36 +44,63 @@ async def notified(sessions, interview_id: int) -> bool:
         return await other.scalar(select(Interview.notified).where(Interview.id == interview_id))
 
 
+async def remind_and_relay(sessions, sender) -> int:
+    """One reminder round, then one relay round: what the worker's two loops do."""
+    queued = await run_reminder_round(sessions, window=WINDOW)
+    await run_relay_round(sessions, sender, batch_size=100, max_attempts=15)
+    return queued
+
+
 async def test_a_due_interview_is_reminded_and_marked(sessions, sender, notifier, interview):
-    result = await run_round(sessions, sender, window=WINDOW)
+    queued = await remind_and_relay(sessions, sender)
 
     [(event, response)] = notifier.sent
-    assert (result.sent, result.failed) == (1, 0)
+    assert queued == 1
     assert response.status_code == 202  # the notifier accepted the contract
     assert (event["type"], event["data"]["interview_id"]) == ("interview.reminder", interview["id"])
     assert await notified(sessions, interview["id"]) is True
 
 
 async def test_a_reminded_interview_is_not_reminded_again(sessions, sender, notifier, interview):
-    await run_round(sessions, sender, window=WINDOW)
+    await remind_and_relay(sessions, sender)
 
-    second = await run_round(sessions, sender, window=WINDOW)
+    queued_again = await remind_and_relay(sessions, sender)
 
-    assert (second.sent, len(notifier.sent)) == (0, 1)
+    assert (queued_again, len(notifier.sent)) == (0, 1)
 
 
 async def test_rescheduling_gets_a_new_reminder_with_a_new_id(
     real_client, sessions, sender, notifier, interview
 ):
-    await run_round(sessions, sender, window=WINDOW)
+    await remind_and_relay(sessions, sender)
     later = datetime.now(UTC) + timedelta(hours=5)
     await real_client.patch(
         interview["path"], json={"scheduled_at": later.isoformat()}, headers=interview["headers"]
     )
 
-    again = await run_round(sessions, sender, window=WINDOW)
+    queued_again = await remind_and_relay(sessions, sender)
 
     [(first, _), (second, response)] = notifier.sent
-    assert (again.sent, response.status_code) == (1, 202)
+    assert (queued_again, response.status_code) == (1, 202)
     assert second["event_id"] != first["event_id"]
     assert await notified(sessions, interview["id"]) is True
+
+
+async def test_a_reminder_is_not_lost_while_the_notifier_is_down(
+    sessions, sender, notifier, interview
+):
+    # The old "send, then mark" kept retrying by itself; now the outbox has to.
+    await run_reminder_round(sessions, window=WINDOW)
+    down = NotifierClient(
+        base_url="http://notifier-is-down.invalid", internal_token="x", timeout_seconds=1
+    )
+    failed = await run_relay_round(sessions, down, batch_size=100, max_attempts=15)
+
+    # Delivered once the notifier is back, as soon as its retry is due.
+    async with sessions() as session:
+        await session.execute(update(OutboxEvent).values(next_attempt_at=func.now()))
+        await session.commit()
+    delivered = await run_relay_round(sessions, sender, batch_size=100, max_attempts=15)
+
+    assert (failed.failed, delivered.sent) == (1, 1)
+    assert [event["type"] for event, _ in notifier.sent] == ["interview.reminder"]
