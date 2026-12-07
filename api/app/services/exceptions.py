@@ -39,6 +39,12 @@ class InterviewNotFoundError(DomainError):
         super().__init__(f"Interview {interview_id} not found")
 
 
+class NoteNotFoundError(DomainError):
+    # Same as JobApplicationNotFoundError: someone else's Note doesn't exist for you.
+    def __init__(self, note_id: int) -> None:
+        super().__init__(f"Note {note_id} not found")
+
+
 class InterviewNotScheduledError(DomainError):
     def __init__(self, status: str) -> None:
         super().__init__(f"Cannot reschedule an interview that is {status}")

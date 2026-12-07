@@ -18,12 +18,14 @@ from app.integrations.notifier_client import NotifierClient
 from app.models.user import User
 from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
+from app.repositories.note_repository import NoteRepository
 from app.repositories.outbox_repository import OutboxRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.exceptions import NotAuthenticatedError
 from app.services.interview_service import InterviewService
 from app.services.job_application_service import JobApplicationService
+from app.services.note_service import NoteService
 from app.services.ports import Clock, EventPublisher
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -92,6 +94,14 @@ def get_interview_service(
 
 
 InterviewServiceDep = Annotated[InterviewService, Depends(get_interview_service)]
+
+
+def get_note_service(session: SessionDep) -> NoteService:
+    # No publisher: a Note is private and announces nothing.
+    return NoteService(NoteRepository(session), JobApplicationRepository(session), session)
+
+
+NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]
 
 
 async def get_current_user(

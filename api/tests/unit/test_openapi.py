@@ -77,6 +77,9 @@ def test_every_protected_endpoint_documents_the_401(spec):
             "409",
             "interview_not_scheduled",
         ),
+        ("GET /applications/{application_id}/notes", "404", "job_application_not_found"),
+        ("PATCH /applications/{application_id}/notes/{note_id}", "404", "note_not_found"),
+        ("DELETE /applications/{application_id}/notes/{note_id}", "404", "note_not_found"),
     ],
 )
 def test_each_error_lists_the_codes_it_can_carry(spec, operation, status, code):
@@ -92,8 +95,24 @@ def test_endpoints_without_that_error_do_not_document_it(spec):
     assert "404" not in responses
 
 
+def test_notes_never_document_a_conflict(spec):
+    # No Note rule depends on the Job Application's Status: there's no 409 to document.
+    note_operations = [op for name, op in operations(spec) if "/notes" in name]
+
+    assert note_operations
+    assert all("409" not in op["responses"] for op in note_operations)
+
+
 @pytest.mark.parametrize(
-    "schema", ["UserCreate", "JobApplicationCreate", "JobApplicationUpdate", "InterviewCreate"]
+    "schema",
+    [
+        "UserCreate",
+        "JobApplicationCreate",
+        "JobApplicationUpdate",
+        "InterviewCreate",
+        "NoteCreate",
+        "NoteUpdate",
+    ],
 )
 def test_request_bodies_come_with_an_example(spec, schema):
     assert spec["components"]["schemas"][schema].get("examples")

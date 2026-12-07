@@ -16,7 +16,7 @@ from sqlalchemy import select, text
 from app.core.deps import get_event_publisher
 from app.integrations.clock import SystemClock
 from app.main import app
-from app.models import ApplicationStatus, JobApplication, OutboxEvent, User
+from app.models import ApplicationStatus, JobApplication, Note, OutboxEvent, User
 from app.models.interview import Interview, InterviewStatus
 from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
@@ -363,3 +363,21 @@ async def test_concurrent_interview_changes_are_validated_one_after_the_other(
 
     assert isinstance(second, InvalidStatusTransitionError)
     assert await stored(sessions, Interview.status) == [(InterviewStatus.COMPLETED,)]
+
+
+# --- Notes ---
+
+
+async def test_note_requests_are_visible_to_other_connections(real_client, sessions):
+    # A forgotten commit would pass every API test (they share one session): not this one.
+    headers = await register_and_login(real_client)
+    url = f"/applications/{await create_application(real_client, headers)}/notes"
+
+    created = await real_client.post(url, json={"body": "First call"}, headers=headers)
+    await real_client.patch(
+        f"{url}/{created.json()['id']}", json={"body": "Second call"}, headers=headers
+    )
+    assert await stored(sessions, Note.body) == [("Second call",)]
+
+    await real_client.delete(f"{url}/{created.json()['id']}", headers=headers)
+    assert await stored(sessions, Note.id) == []

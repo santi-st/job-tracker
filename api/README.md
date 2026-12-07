@@ -1,6 +1,6 @@
 # api — FastAPI
 
-Main API of the tracker: Users, JWT authentication, CRUD for Job Applications (`/applications`) and scheduling of their Interviews (`/applications/{application_id}/interviews`).
+Main API of the tracker: Users, JWT authentication, CRUD for Job Applications (`/applications`) and scheduling of their Interviews (`/applications/{application_id}/interviews`) and the Notes of each conversation (`/applications/{application_id}/notes`).
 Domain terms are defined in [`CONTEXT.md`](../CONTEXT.md).
 
 ## Running it

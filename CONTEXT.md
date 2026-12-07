@@ -49,7 +49,7 @@ A domain fact the API communicates to the notifier, identified by a `type` such 
 _Avoid_: message, webhook
 
 **Note** (`Note`):
-What the User records about a conversation with a recruiter or interviewer within a Job Application.
+What the User records about a conversation with a recruiter or interviewer within a Job Application. Unlike an Interview, a Note can be added to a Job Application in a final Status (that's when the feedback arrives). Listed newest first; deleted together with its Job Application.
 _Avoid_: comment
 
 **Owner** (`owner`):

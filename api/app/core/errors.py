@@ -26,6 +26,7 @@ from app.services.exceptions import (
     InvalidStatusTransitionError,
     JobApplicationNotFoundError,
     NotAuthenticatedError,
+    NoteNotFoundError,
 )
 
 
@@ -46,6 +47,7 @@ HTTP_ERRORS: dict[type[DomainError], HttpError] = {
     NotAuthenticatedError: HttpError(status.HTTP_401_UNAUTHORIZED, "not_authenticated"),
     InterviewNotFoundError: HttpError(status.HTTP_404_NOT_FOUND, "interview_not_found"),
     JobApplicationNotFoundError: HttpError(status.HTTP_404_NOT_FOUND, "job_application_not_found"),
+    NoteNotFoundError: HttpError(status.HTTP_404_NOT_FOUND, "note_not_found"),
 }
 # A DomainError someone forgot to add to the table: still the right shape, never a 500.
 _UNMAPPED = HttpError(status.HTTP_400_BAD_REQUEST, "domain_error")
