@@ -88,13 +88,14 @@ def call_names(calls: Mock) -> list[str]:
     return [name for name, _, _ in calls.mock_calls]
 
 
-async def test_create_saves_then_commits_then_publishes(service, calls):
+async def test_create_publishes_before_committing(service, calls):
+    # The publisher is the outbox: its row has to go into the same commit as the change.
     await service.create(OWNER, JobApplicationCreate(company="Acme", position="Backend Engineer"))
 
-    assert call_names(calls) == ["repo.create", "uow.commit", "publisher.publish"]
+    assert call_names(calls) == ["repo.create", "publisher.publish", "uow.commit"]
 
 
-async def test_update_locks_saves_commits_and_then_publishes(service, calls):
+async def test_update_locks_saves_publishes_and_then_commits(service, calls):
     await service.update(OWNER, 10, JobApplicationUpdate(status=ApplicationStatus.INTERVIEWING))
 
     assert call_names(calls) == [
@@ -102,8 +103,8 @@ async def test_update_locks_saves_commits_and_then_publishes(service, calls):
         "repo.update",
         # Read inside the transaction: if it fails, nothing was saved and no Event is lost.
         "interviews.next_by_application",
-        "uow.commit",
         "publisher.publish",
+        "uow.commit",
     ]
 
 
@@ -111,24 +112,6 @@ async def test_delete_commits_after_deleting(service, calls):
     await service.delete(OWNER, 10)
 
     assert call_names(calls) == ["repo.get_for_owner", "repo.delete", "uow.commit"]
-
-
-async def test_create_publishes_nothing_when_the_commit_fails(service, uow, publisher):
-    uow.commit.side_effect = RuntimeError("database down")
-
-    with pytest.raises(RuntimeError):
-        await service.create(OWNER, JobApplicationCreate(company="Acme", position="Dev"))
-
-    publisher.publish.assert_not_called()
-
-
-async def test_update_publishes_nothing_when_the_commit_fails(service, uow, publisher):
-    uow.commit.side_effect = RuntimeError("database down")
-
-    with pytest.raises(RuntimeError):
-        await service.update(OWNER, 10, JobApplicationUpdate(status=ApplicationStatus.INTERVIEWING))
-
-    publisher.publish.assert_not_called()
 
 
 async def test_create_persists_the_application_for_its_owner(service, applications):

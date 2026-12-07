@@ -13,11 +13,14 @@ import httpx
 import pytest
 from sqlalchemy import select, text
 
+from app.core.deps import get_event_publisher
 from app.integrations.clock import SystemClock
-from app.models import ApplicationStatus, JobApplication, User
+from app.main import app
+from app.models import ApplicationStatus, JobApplication, OutboxEvent, User
 from app.models.interview import Interview, InterviewStatus
 from app.repositories.interview_repository import InterviewRepository
 from app.repositories.job_application_repository import JobApplicationRepository
+from app.repositories.outbox_repository import OutboxRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.interview import InterviewCreate, InterviewUpdate
 from app.schemas.job_application import JobApplicationUpdate
@@ -105,14 +108,52 @@ class NullPublisher:
         pass
 
 
-def make_service(session, uow) -> JobApplicationService:
+def make_service(session, uow, publisher=None) -> JobApplicationService:
     return JobApplicationService(
         JobApplicationRepository(session),
         InterviewRepository(session),
         uow,
-        NullPublisher(),
+        publisher or NullPublisher(),
         SystemClock(),
     )
+
+
+class FailingUnitOfWork:
+    async def commit(self) -> None:
+        raise RuntimeError("database down")
+
+
+async def outbox_types(sessions) -> list[str]:
+    async with sessions() as other:
+        rows = await other.scalars(select(OutboxEvent).order_by(OutboxEvent.id))
+        return [row.payload["type"] for row in rows]
+
+
+# --- Outbox: the Event is saved with the change, or not at all ---
+
+
+async def test_a_request_saves_its_event_in_the_outbox(real_client, sessions):
+    # Through HTTP, with the real publisher: checks that deps.py gives the outbox the same
+    # session the service commits. With another session, the row would never be saved.
+    app.dependency_overrides.pop(get_event_publisher)
+    headers = await register_and_login(real_client)
+
+    await create_application(real_client, headers)
+
+    assert await outbox_types(sessions) == ["application.created"]
+
+
+async def test_a_failed_commit_saves_neither_the_change_nor_its_event(sessions, application):
+    with pytest.raises(RuntimeError):
+        async with sessions() as session:
+            await make_service(session, FailingUnitOfWork(), OutboxRepository(session)).update(
+                application.owner,
+                application.id,
+                JobApplicationUpdate(status=ApplicationStatus.INTERVIEWING),
+            )
+
+    assert await stored(sessions, JobApplication.status) == [(ApplicationStatus.APPLIED,)]
+    assert await outbox_types(sessions) == []
 
 
 async def wait_until_a_connection_is_blocked(sessions) -> None:
@@ -202,29 +243,29 @@ async def run_second_while_first_is_committing(sessions, paused, first, second):
         return await asyncio.gather(first_task, second_task, return_exceptions=True)
 
 
-async def test_scheduling_saves_the_interview_and_the_status_together(sessions, application):
+async def test_scheduling_saves_the_interview_the_status_and_the_event_together(
+    sessions, application
+):
     async with sessions() as session:
-        await make_interview_service(session).create(
+        await make_interview_service(session, publisher=OutboxRepository(session)).create(
             application.owner, application.id, NEW_INTERVIEW
         )
 
     assert await stored(sessions, Interview.scheduled_at) == [(DATE,)]
     assert await stored(sessions, JobApplication.status) == [(ApplicationStatus.INTERVIEWING,)]
+    assert await outbox_types(sessions) == ["application.status_changed"]
 
 
 async def test_scheduling_saves_nothing_if_it_fails_before_the_commit(sessions, application):
-    class FailingUnitOfWork:
-        async def commit(self) -> None:
-            raise RuntimeError("database down")
-
     with pytest.raises(RuntimeError):
         async with sessions() as session:
-            await make_interview_service(session, FailingUnitOfWork()).create(
-                application.owner, application.id, NEW_INTERVIEW
-            )
+            await make_interview_service(
+                session, FailingUnitOfWork(), OutboxRepository(session)
+            ).create(application.owner, application.id, NEW_INTERVIEW)
 
     assert await stored(sessions, Interview.id) == []
     assert await stored(sessions, JobApplication.status) == [(ApplicationStatus.APPLIED,)]
+    assert await outbox_types(sessions) == []
 
 
 async def test_updated_interview_is_visible_to_other_connections(sessions, application):

@@ -46,9 +46,9 @@ class InterviewService:
         )
         if starts_interviewing:
             await self._applications.update(application, {"status": ApplicationStatus.INTERVIEWING})
-        await self._uow.commit()
-        if starts_interviewing:
+            # In the same commit as the Interview and the new Status (outbox, ADR 0005).
             self._publisher.publish(build_status_changed_event(application, owner, previous_status))
+        await self._uow.commit()
         return interview
 
     async def get(self, owner: User, application_id: int, interview_id: int) -> Interview:

@@ -29,6 +29,9 @@ Migrations run automatically when the container starts (`entrypoint.sh` → `ale
 | `INTERNAL_TOKEN` | Secret shared with the notifier (`X-Internal-Token` header). |
 | `REMINDER_WINDOW_HOURS` | A reminder goes out once an Interview is this many hours away (default 24). Worker only. |
 | `REMINDER_INTERVAL_MINUTES` | How often the worker looks for due reminders (default 15). Worker only. |
+| `OUTBOX_INTERVAL_SECONDS` | How often the worker's relay delivers pending Events (default 5). Worker only. |
+| `OUTBOX_BATCH_SIZE` | How many pending Events the relay takes per round (default 100). Worker only. |
+| `OUTBOX_MAX_ATTEMPTS` | Failed deliveries before an Event is left as a dead letter (default 15, about 6 h with backoff). Worker only. |
 
 ## Tests
 
@@ -68,7 +71,7 @@ app/
   schemas/       Pydantic input/output contracts (including the Event contract)
   services/      Business logic, domain errors and ports (EventPublisher, UnitOfWork)
   repositories/  Data access with SQLAlchemy
-  integrations/  Adapters to external systems: notifier client, BackgroundTasks publisher
+  integrations/  Adapters to external systems: notifier client, clock
   models/        SQLAlchemy models
   core/          Config, database, security, dependency wiring and domain-error-to-HTTP mapping
   main.py        The API (uvicorn)
@@ -81,10 +84,16 @@ Repositories only `flush` (send the SQL). The service commits once per use case,
 
 ### How an Event travels
 
-1. `JobApplicationService.create` saves the Job Application, commits and only then calls `publisher.publish(event)`. The service doesn't know how it gets delivered.
-2. In the real app, `publisher` is a `BackgroundTasksEventPublisher`: it schedules `NotifierClient.send` as a background task.
-3. FastAPI sends the `201` response and **then** runs the task, which does `POST /notify` to the notifier.
-4. If the notifier fails, a warning is logged and that's it: the User's operation is not affected ([ADR 0001](../docs/adr/0001-direct-http-api-to-notifier.md)).
+1. `JobApplicationService.create` saves the Job Application, calls `publisher.publish(event)` and **then** commits. The service doesn't know how the Event gets delivered.
+2. In the real app, `publisher` is the outbox (`OutboxRepository`, on the request's session): `publish` only adds a row to `outbox_events`. The commit saves the Job Application and its Event together, or neither ([ADR 0005](../docs/adr/0005-transactional-outbox.md)).
+3. The worker's relay (`OutboxRelayService`) picks the row up within `OUTBOX_INTERVAL_SECONDS`, does `POST /notify` and marks it `sent_at`.
+4. If the notifier fails, the row is retried with backoff (10 s, 20 s, 40 s... up to 1 h). The User's operation was never affected.
+
+Rows with `sent_at IS NULL` are pending; the ones that also have `attempts >= OUTBOX_MAX_ATTEMPTS` are dead letters:
+
+```bash
+docker compose exec db psql -U jobtracker -d jobtracker -c "SELECT id, payload->>'type', attempts, next_attempt_at FROM outbox_events WHERE sent_at IS NULL"
+```
 
 ## Errors
 
@@ -100,15 +109,20 @@ How this compares with DRF (serializers, permissions, errors, OpenAPI, async): [
 
 ## Reminders worker
 
-Reminders don't come from a request: the `worker` service in compose runs `python -m app.worker` (`app/worker.py`), built from this same image. Every `REMINDER_INTERVAL_MINUTES` it runs one round of `ReminderService.send_due_reminders()`:
+The `worker` service in compose runs `python -m app.worker` (`app/worker.py`), built from this same image. It runs two loops at once, in one event loop (`asyncio.gather`):
 
-1. It lists the `scheduled` Interviews less than `REMINDER_WINDOW_HOURS` away that weren't notified yet, skipping Job Applications in a final Status.
-2. It sends each reminder with `NotifierClient.send` and **waits** for the answer (no BackgroundTasks here).
-3. Only a delivered one is marked `notified`, with one commit per Interview. A failed one is still due, and the next round tries it again.
+- **Outbox relay**, every `OUTBOX_INTERVAL_SECONDS`: delivers the pending Events (see [How an Event travels](#how-an-event-travels)).
+- **Reminders**, every `REMINDER_INTERVAL_MINUTES`: one round of `ReminderService.queue_due_reminders()`.
 
-Sending before marking means a crash in between sends the same reminder twice; it carries the same `event_id`, and the notifier drops the repeat ([ADR 0004](../docs/adr/0004-reminders-worker-at-least-once.md)).
+A reminder round:
 
-- `docker compose logs -f worker` shows one line per round (`Reminder round: 1 sent, 0 failed`).
+1. Lists the `scheduled` Interviews less than `REMINDER_WINDOW_HOURS` away that weren't notified yet, skipping Job Applications in a final Status ([ADR 0004](../docs/adr/0004-reminders-worker-at-least-once.md)).
+2. Queues each Reminder in the outbox and marks its Interview `notified`, all in **one commit**. It doesn't send anything: the relay does, with the same retries as every other Event ([ADR 0005](../docs/adr/0005-transactional-outbox.md)).
+
+The relay sends first and marks afterwards, so a crash in between sends an Event twice; it carries the same `event_id`, and the notifier drops the repeat.
+
+- `docker compose logs -f worker` shows a line per reminder round (`Reminder round: 1 queued`) and per relay round that did something (`Outbox round: 1 sent, 0 failed`).
+- A failing round is logged and retried next time; it never stops the other loop.
 - It doesn't run migrations: it waits for the API to be healthy, and the API only answers once `entrypoint.sh` migrated.
 - `watchfiles` restarts it when a `.py` file changes. `docker compose stop worker` stops it right away: a stop ends the wait between rounds, but never cuts a round short.
 - It assumes a **single** worker. Two would send some reminders twice (only the in-memory dedupe in the notifier would stop them).

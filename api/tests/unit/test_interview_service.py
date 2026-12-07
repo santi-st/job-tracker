@@ -110,9 +110,7 @@ async def test_create_saves_the_interview_in_its_application(service, interviews
     assert interview is interviews.create.return_value
 
 
-async def test_first_interview_locks_saves_everything_in_one_commit_and_publishes(
-    service, application, calls
-):
+async def test_first_interview_locks_saves_and_publishes_in_one_commit(service, application, calls):
     application.status = ApplicationStatus.APPLIED
 
     await service.create(OWNER, APPLICATION_ID, NEW_INTERVIEW)
@@ -121,8 +119,8 @@ async def test_first_interview_locks_saves_everything_in_one_commit_and_publishe
         "applications.get_for_owner_for_update",
         "interviews.create",
         "applications.update",
-        "uow.commit",
         "publisher.publish",
+        "uow.commit",
     ]
 
 
@@ -180,16 +178,6 @@ async def test_create_raises_not_found_for_a_foreign_application(service, applic
 
     applications.get_for_owner_for_update.assert_awaited_once_with(APPLICATION_ID, OWNER.id)
     assert call_names(calls) == ["applications.get_for_owner_for_update"]
-
-
-async def test_create_publishes_nothing_when_the_commit_fails(service, application, uow, publisher):
-    application.status = ApplicationStatus.APPLIED
-    uow.commit.side_effect = RuntimeError("database down")
-
-    with pytest.raises(RuntimeError):
-        await service.create(OWNER, APPLICATION_ID, NEW_INTERVIEW)
-
-    publisher.publish.assert_not_called()
 
 
 # --- update ---

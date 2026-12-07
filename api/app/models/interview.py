@@ -32,8 +32,9 @@ class Interview(Base):
         ),
         default=InterviewStatus.SCHEDULED,
     )
-    # Whether the reminder for the current date was sent. Rescheduling sets it back to
-    # False (InterviewService.update), so the new date gets its own reminder.
+    # Whether the reminder for the current date was queued in the outbox (the relay
+    # delivers it, ADR 0005). Rescheduling sets it back to False (InterviewService.update),
+    # so the new date gets its own reminder.
     notified: Mapped[bool] = mapped_column(default=False, server_default=false())
     application: Mapped["JobApplication"] = relationship(back_populates="interviews")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

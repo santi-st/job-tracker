@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4, uuid5
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, TypeAdapter
 
 from app.models.job_application import ApplicationStatus
 
@@ -84,3 +84,11 @@ Event = Annotated[
     ApplicationCreatedEvent | ApplicationStatusChangedEvent | InterviewReminderEvent,
     Field(discriminator="type"),
 ]
+
+_event_adapter: TypeAdapter[Event] = TypeAdapter(Event)
+
+
+def parse_event(payload: object) -> Event:
+    """An Event back from its JSON form (the outbox stores it like that). `type` picks
+    the class."""
+    return _event_adapter.validate_python(payload)

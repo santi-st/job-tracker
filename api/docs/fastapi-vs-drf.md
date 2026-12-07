@@ -20,7 +20,7 @@ The short version: **DRF is a framework of conventions; FastAPI is a toolkit of 
 | Transactions | `ATOMIC_REQUESTS` / `transaction.atomic` | Explicit commit in the service ([ADR 0003](../../docs/adr/0003-explicit-commit-in-services.md)) |
 | Async | Mostly sync (Django ORM async is partial) | Async end to end ([ADR 0002](../../docs/adr/0002-sqlalchemy-async.md)) |
 | ORM + migrations | Django ORM + `makemigrations` | SQLAlchemy 2 + Alembic |
-| Post-response work | Celery | `BackgroundTasks`, plus a polling worker ([ADR 0004](../../docs/adr/0004-reminders-worker-at-least-once.md)) |
+| Post-response work | Celery | A transactional outbox and a polling worker ([ADR 0005](../../docs/adr/0005-transactional-outbox.md)) |
 | Admin | `django.contrib.admin` | None |
 
 ## 1. Validation and serialization: one serializer vs. separate schemas
@@ -115,14 +115,14 @@ What that costs, all visible in this code:
 ## 8. Data: ORM, migrations, transactions
 
 - **Migrations.** `makemigrations` reads the models and writes the migration. Alembic's `--autogenerate` does something similar, but it's a starting point you review: it misses some changes (constraint names, enum values, server defaults).
-- **Transactions.** Django's `ATOMIC_REQUESTS` wraps every request in a transaction. Here the service commits once per use case through the `UnitOfWork` port ([ADR 0003](../../docs/adr/0003-explicit-commit-in-services.md)). It's more explicit, and it allows publishing an Event *after* the commit and never for a rolled-back change. In Django that needs `transaction.on_commit`.
+- **Transactions.** Django's `ATOMIC_REQUESTS` wraps every request in a transaction. Here the service commits once per use case through the `UnitOfWork` port ([ADR 0003](../../docs/adr/0003-explicit-commit-in-services.md)). It's more explicit: the service decides what goes into the transaction, including its Events, which are rows in an outbox table written before the commit ([ADR 0005](../../docs/adr/0005-transactional-outbox.md)). Django's usual answer, `transaction.on_commit(task.delay)`, avoids announcing a rolled-back change but still loses the Event if the broker is down at that moment.
 - **Locks.** `select_for_update()` ↔ `.with_for_update()` (`get_for_owner_for_update` in the repository). Same idea, same pitfalls.
 
 ## 9. Background work
 
-`BackgroundTasks` runs a function after the response, in the same process. It's enough for "notify the notifier, and if it fails, log it" ([ADR 0001](../../docs/adr/0001-direct-http-api-to-notifier.md)). It isn't a queue: no retries, and the work is lost if the process restarts. In Django the reflex would be Celery for both cases.
+`BackgroundTasks` runs a function after the response, in the same process. This API used it to notify the notifier ([ADR 0001](../../docs/adr/0001-direct-http-api-to-notifier.md)) until it showed its limit: it isn't a queue. There are no retries, and the work is lost if the process restarts. It's fine for work you can afford to lose (warming a cache, a best-effort log).
 
-Reminders didn't fit `BackgroundTasks` (no request triggers them), but they didn't need Celery either. A polling worker using the same image and the same services is enough, with at-least-once delivery and a stable `event_id` for dedupe ([ADR 0004](../../docs/adr/0004-reminders-worker-at-least-once.md)).
+In Django the reflex would be Celery. Here, Events are rows in an outbox table, written in the same transaction as the change, and a worker built from the same image delivers them with retries and backoff ([ADR 0005](../../docs/adr/0005-transactional-outbox.md)). Reminders, which no request triggers, are queued by that same worker on a timer ([ADR 0004](../../docs/adr/0004-reminders-worker-at-least-once.md)). Postgres is the queue: no broker, at-least-once delivery, and a stable `event_id` for dedupe.
 
 ## 10. What FastAPI doesn't have
 

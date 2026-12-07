@@ -67,6 +67,7 @@ services:
       <<: *api-env
       REMINDER_WINDOW_HOURS: ${REMINDER_WINDOW_HOURS:-24}
       REMINDER_INTERVAL_MINUTES: ${REMINDER_INTERVAL_MINUTES:-15}
+      OUTBOX_INTERVAL_SECONDS: ${OUTBOX_INTERVAL_SECONDS:-5}
     volumes:
       - ./api:/app
     depends_on:

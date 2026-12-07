@@ -5,6 +5,7 @@ don't see each other and there's no need to clean tables by hand.
 """
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 
 import httpx
@@ -16,8 +17,9 @@ from sqlalchemy.pool import NullPool
 from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.deps import get_event_publisher
+from app.integrations.notifier_client import NotifierClient
 from app.main import app
-from app.models import Base, User
+from app.models import Base, OutboxEvent, User
 from app.schemas.events import Event
 
 
@@ -101,6 +103,7 @@ async def sessions() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     yield async_sessionmaker(engine, expire_on_commit=False)
     async with engine.begin() as connection:
         await connection.execute(delete(User))  # cascades to everything they own
+        await connection.execute(delete(OutboxEvent))  # owned by nobody
     await engine.dispose()
 
 
@@ -124,3 +127,45 @@ async def register_and_login(
     await client.post("/auth/register", json={"email": email, "password": password})
     response = await client.post("/auth/login", data={"username": email, "password": password})
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+# --- The real notifier container (end-to-end flows) ---
+
+
+class RecordingTransport(httpx.AsyncBaseTransport):
+    """Sends for real, and keeps what went out and what came back."""
+
+    def __init__(self) -> None:
+        self._real = httpx.AsyncHTTPTransport()
+        self.sent: list[tuple[dict, httpx.Response]] = []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        response = await self._real.handle_async_request(request)
+        await response.aread()
+        self.sent.append((json.loads(request.content), response))
+        return response
+
+    async def aclose(self) -> None:
+        await self._real.aclose()
+
+
+@pytest.fixture
+async def notifier() -> RecordingTransport:
+    settings = get_settings()
+    try:
+        async with httpx.AsyncClient(base_url=settings.notifier_url, timeout=2) as client:
+            await client.get("/health")
+    except httpx.HTTPError:
+        pytest.skip(f"The notifier isn't reachable at {settings.notifier_url}")
+    return RecordingTransport()
+
+
+@pytest.fixture
+def sender(notifier) -> NotifierClient:
+    settings = get_settings()
+    return NotifierClient(
+        base_url=settings.notifier_url,
+        internal_token=settings.internal_token,
+        timeout_seconds=settings.notifier_timeout_seconds,
+        transport=notifier,
+    )
