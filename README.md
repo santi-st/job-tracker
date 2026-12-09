@@ -1,6 +1,6 @@
 # Job Tracker
 
-Job search tracker with two services: a FastAPI API and a Node/Express (TypeScript) notifier, all running under Docker Compose.
+Job search tracker: a FastAPI API, a Node/Express (TypeScript) notifier and a Next.js frontend, all running under Docker Compose.
 
 ```bash
 cp .env.example .env     # change the secrets
@@ -9,6 +9,7 @@ docker compose up --build
 
 | Service | URL | Docs |
 |---|---|---|
+| frontend | http://localhost:3001 | [frontend/README.md](frontend/README.md) |
 | API | http://localhost:8000/docs | [api/README.md](api/README.md) |
 | notifier | http://localhost:3000/health | [notifier/README.md](notifier/README.md) |
 | worker | no port: `docker compose logs -f worker` | [api/README.md](api/README.md#reminders-worker) |

@@ -101,5 +101,27 @@ services:
       # installed in the image (built for Linux, not for the host).
       - /app/node_modules
 
+  # The web interface (Next.js). The browser only talks to this service: its server
+  # calls the API over the compose network, so the JWT never reaches browser JavaScript.
+  frontend:
+    build: ./frontend
+    init: true
+    environment:
+      # Server-side only (no NEXT_PUBLIC_ prefix): never shipped to the browser.
+      API_URL: http://api:8000
+      # See next.config.ts: Windows bind mounts need polling for Fast Refresh.
+      WATCH_POLL_INTERVAL_MS: ${WATCH_POLL_INTERVAL_MS:-1000}
+    # 3000 on the host is the notifier's.
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      # Next's build cache stays inside the container: faster than the Windows mount.
+      - /app/.next
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:

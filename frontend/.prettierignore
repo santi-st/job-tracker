@@ -1,0 +1,10 @@
+# Generated or installed, never edited by hand.
+.next/
+out/
+build/
+coverage/
+node_modules/
+package-lock.json
+next-env.d.ts
+# Next.js rewrites this file on `next dev`.
+AGENTS.md

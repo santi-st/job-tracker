@@ -1,0 +1,57 @@
+/* Design tokens from design/figma-plugin/src/tokens.ts. Every text/background pair
+   was checked there for WCAG AA contrast (4.5:1): change colors there first. */
+:root {
+  --color-background: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #17202e;
+  --color-muted: #526070;
+  --color-border: #7a8797;
+  --color-divider: #d9dee5;
+  --color-primary: #1f5fbf;
+  --color-on-primary: #ffffff;
+  --color-focus: #17202e;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdecea;
+  --color-blue-soft: #e3eefc;
+  --color-blue-text: #174a96;
+  --color-violet-soft: #efe8fb;
+  --color-violet-text: #5b2c9f;
+  --color-amber-soft: #fff1d6;
+  --color-amber-text: #7a4b00;
+  --color-green-soft: #dff3e6;
+  --color-green-text: #17613a;
+  --color-red-text: #96201a;
+  --color-gray-soft: #e9ecf0;
+  --color-gray-text: #44505e;
+
+  --text-title-size: 24px;
+  --text-title-line: 32px;
+  --text-heading-size: 18px;
+  --text-heading-line: 26px;
+  --text-body-size: 16px;
+  --text-body-line: 24px;
+  --text-label-size: 14px;
+  --text-label-line: 20px;
+
+  /* Buttons and fields are at least this tall (above the 44 px minimum). */
+  --touch-target: 48px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
