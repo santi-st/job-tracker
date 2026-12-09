@@ -2,3 +2,6 @@
 # Scripts that run inside Linux containers must use LF:
 # an entrypoint with CRLF fails with "no such file or directory".
 *.sh text eol=lf
+# Prettier (frontend) expects LF, and the files run in a Linux container:
+# without this, core.autocrlf would check them out as CRLF and format:check would fail.
+frontend/** text=auto eol=lf
