@@ -24,7 +24,13 @@ export const theme = createTheme({
     // next/font loads Inter and exposes it as this variable (see app/layout.tsx).
     fontFamily: "var(--font-inter), system-ui, sans-serif",
     fontSize: text.body.size,
-    h1: { fontSize: px(text.title.size), lineHeight: px(text.title.line), fontWeight: 700 },
+    // A page title always has the same space below it.
+    h1: {
+      fontSize: px(text.title.size),
+      lineHeight: px(text.title.line),
+      fontWeight: 700,
+      marginBottom: 16,
+    },
     h2: { fontSize: px(text.heading.size), lineHeight: px(text.heading.line), fontWeight: 600 },
     body1: { fontSize: px(text.body.size), lineHeight: px(text.body.line) },
     body2: { fontSize: px(text.label.size), lineHeight: px(text.label.line) },

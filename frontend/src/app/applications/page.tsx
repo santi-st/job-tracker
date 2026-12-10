@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Text } from "@/components/Text";
 import { ApplicationList } from "@/features/applications/ApplicationList";
 import { ApplicationListSkeleton } from "@/features/applications/ApplicationListSkeleton";
 import { parseStatusFilter } from "@/features/applications/filters";
 import { StatusFilter } from "@/features/applications/StatusFilter";
-
-import styles from "../shell.module.css";
 
 export const metadata: Metadata = { title: "Job Applications · Job Tracker" };
 
@@ -18,7 +17,7 @@ type SearchParams = PageProps<"/applications">["searchParams"];
 export default function ApplicationsPage({ searchParams }: PageProps<"/applications">) {
   return (
     <>
-      <h1 className={styles.title}>Job Applications</h1>
+      <Text variant="title">Job Applications</Text>
       <Suspense fallback={<LoadingList />}>
         <FilteredList searchParams={searchParams} />
       </Suspense>

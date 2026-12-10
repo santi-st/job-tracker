@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
+import { PageContainer, TopBar } from "@/components/PageContainer";
+import { Text } from "@/components/Text";
 import { UserMenu } from "@/features/auth/UserMenu";
-
-import styles from "../shell.module.css";
 
 // Shared by the list and (soon) the detail. Layouts don't re-render on navigation, so no
 // auth decision lives here: every data call checks the session itself (features/auth).
@@ -10,14 +10,19 @@ import styles from "../shell.module.css";
 // Components, reading cookies outside a Suspense boundary is a build error).
 export default function ApplicationsLayout({ children }: LayoutProps<"/applications">) {
   return (
-    <main className={styles.main}>
-      <header className={styles.topBar}>
-        <span className={styles.brand}>Job Tracker</span>
-        <Suspense fallback={<span className={styles.muted}>Loading…</span>}>
+    <PageContainer>
+      <TopBar brand="Job Tracker">
+        <Suspense
+          fallback={
+            <Text component="span" muted>
+              Loading…
+            </Text>
+          }
+        >
           <UserMenu />
         </Suspense>
-      </header>
+      </TopBar>
       {children}
-    </main>
+    </PageContainer>
   );
 }

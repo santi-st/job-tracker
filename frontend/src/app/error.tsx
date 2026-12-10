@@ -3,14 +3,13 @@
 "use client";
 
 import { Button } from "@/components/Button";
+import { PageContainer } from "@/components/PageContainer";
 import { StatusMessage } from "@/components/StatusMessage";
-
-import styles from "./shell.module.css";
 
 // Next.js already logs the error on the server; the User gets a way to try again.
 export default function Error({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <main className={styles.main}>
+    <PageContainer>
       <StatusMessage
         title="Something went wrong"
         text="The page couldn't load. Try again in a moment."
@@ -21,6 +20,6 @@ export default function Error({ retry }: { error: unknown; retry: () => void }) 
         }
         isError
       />
-    </main>
+    </PageContainer>
   );
 }

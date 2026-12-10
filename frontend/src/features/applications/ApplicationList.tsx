@@ -1,10 +1,10 @@
 import { LinkButton } from "@/components/Button";
+import { CardGrid } from "@/components/CardGrid";
 import { StatusMessage } from "@/components/StatusMessage";
 import { applicationStatusDisplay, type ApplicationStatus } from "@/lib/application-status";
 import { displayTimeZone } from "@/lib/dates";
 
 import { ApplicationCard } from "./ApplicationCard";
-import styles from "./applications.module.css";
 import { listApplications } from "./queries";
 
 type Props = { status?: ApplicationStatus };
@@ -22,13 +22,13 @@ export async function ApplicationList({ status }: Props) {
   }
   const timeZone = displayTimeZone();
   return (
-    <ul className={styles.grid}>
+    <CardGrid component="ul">
       {applications.map((application) => (
         <li key={application.id}>
           <ApplicationCard application={application} timeZone={timeZone} />
         </li>
       ))}
-    </ul>
+    </CardGrid>
   );
 }
 

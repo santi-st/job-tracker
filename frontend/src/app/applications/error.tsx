@@ -5,13 +5,12 @@
 
 import { Button } from "@/components/Button";
 import { StatusMessage } from "@/components/StatusMessage";
-
-import styles from "../shell.module.css";
+import { Text } from "@/components/Text";
 
 export default function ApplicationsError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <>
-      <h1 className={styles.title}>Job Applications</h1>
+      <Text variant="title">Job Applications</Text>
       <StatusMessage
         title="We couldn't load the list"
         text="Check your connection and try again."

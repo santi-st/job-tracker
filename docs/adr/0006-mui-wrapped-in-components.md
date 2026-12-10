@@ -20,9 +20,10 @@ How it's wired:
 
 ## Consequences
 
-- **More JavaScript in the browser.** Client JS of a production build (gzip, all chunks): 190.7 KB without MUI, 221.1 KB with Emotion, the theme and the provider, **253.5 KB** with the generic components wrapped (+33%). CSS went down, from 2.3 to 1.7 KB, as styles moved to Emotion. MUI's components are Client Components: what used to be HTML from the server now also ships its JavaScript.
+- **More JavaScript in the browser.** Client JS of a production build (gzip, all chunks): 190.7 KB without MUI, 221.1 KB with Emotion, the theme and the provider, 253.5 KB with the generic components wrapped, **257.4 KB** with the cards, grid and page frame too (+35%). CSS went down, from 2.3 to 1.7 KB, as styles moved to Emotion. MUI's components are Client Components: what used to be HTML from the server now also ships its JavaScript.
 - **Working without JavaScript needs care.** Where it matters (the status filter), the wrapper uses the native element (`NativeSelect`) instead of MUI's JavaScript menu.
 - **The look is Material, tuned by the theme.** Close to the wireframes, not identical. Status colors and the touch target come from the tokens, so the contrast checked in the design still holds.
 - **One place to change.** A new default, a different variant or another library is a change inside `src/components/`; features keep their props.
 - **Wrappers are extra code to write**: thin, and tested like any other component.
+- **MUI's `Card` clips what's drawn outside it** (`overflow: hidden`), our focus ring included: `CardLink` sets `overflow: visible` so a keyboard User sees which card has the focus.
 - **Next's `Link` inside MUI** (`component={Link}`) needs a `"use client"` wrapper in Next 16, since a function can't be passed to a Client Component from the server. That wrapper also lives in `src/components/`.

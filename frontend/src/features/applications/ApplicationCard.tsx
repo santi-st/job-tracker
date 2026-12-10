@@ -1,10 +1,9 @@
-import Link from "next/link";
-
+import { CardLink } from "@/components/CardLink";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Text } from "@/components/Text";
 import { applicationStatusDisplay } from "@/lib/application-status";
 import { formatDateTime } from "@/lib/dates";
 
-import styles from "./applications.module.css";
 import type { ApplicationSummary } from "./queries";
 
 type Props = { application: ApplicationSummary; timeZone: string };
@@ -15,15 +14,19 @@ export function ApplicationCard({ application, timeZone }: Props) {
   const { id, position, company, status, nextInterviewAt } = application;
   return (
     // The whole card is one link, so it's one stop for the keyboard (wireframe 2.1).
-    <Link href={`/applications/${id}`} className={styles.card}>
-      <span className={styles.position}>{position}</span>
-      <span className={styles.company}>{company}</span>
+    <CardLink href={`/applications/${id}`}>
+      <Text component="span" strong>
+        {position}
+      </Text>
+      <Text component="span" muted>
+        {company}
+      </Text>
       {nextInterviewAt && (
-        <span className={styles.next}>
+        <Text variant="label" component="span" muted>
           Next interview: {formatDateTime(nextInterviewAt, timeZone)}
-        </span>
+        </Text>
       )}
       <StatusBadge {...applicationStatusDisplay(status)} />
-    </Link>
+    </CardLink>
   );
 }
