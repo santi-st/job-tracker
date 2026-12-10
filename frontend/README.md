@@ -70,14 +70,15 @@ ESLint looks for bugs and Prettier decides the formatting: `eslint-config-pretti
 ```
 src/
   app/          Routes (App Router). Pages only compose features. (auth)/ groups sign in and register.
-  components/   Generic UI: knows no domain entity (StatusBadge, paginator, error message)
+  components/   Generic UI: knows no domain entity (StatusBadge, paginator, error message).
+                The only place that imports Material UI (ADR 0006); theme/ holds the tokens and theme
   features/     One folder per domain (auth/, applications/): its components, queries, actions and rules
   lib/          Pure cross-cutting helpers: date/currency formatting, API status → label
   lib/api/      Server-only API client + generated types (the one non-presentation part of lib/)
   dev-tools/    Demo or evaluation helpers only, never product features
 ```
 
-The rules behind this split, and the one about keeping `useEffect` to a minimum, are in [CLAUDE.md](../CLAUDE.md).
+Material UI is wrapped, never imported from `features/` or `app/`: see [ADR 0006](../docs/adr/0006-mui-wrapped-in-components.md). The rules behind this split, and the one about keeping `useEffect` to a minimum, are in [CLAUDE.md](../CLAUDE.md).
 
 ## Notes for agents
 

@@ -15,6 +15,25 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
     },
   },
+  {
+    // MUI is wrapped in src/components/ (ADR 0006): features and pages use our components,
+    // so the theme and defaults are decided in one place and MUI could be swapped there.
+    files: ["src/**"],
+    ignores: ["src/components/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@mui/*", "@emotion/*"],
+              message: "Use (or add) a wrapper in src/components/ instead (ADR 0006).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Last on purpose: turns off every style rule that would fight Prettier.
   // ESLint finds bugs; Prettier decides the formatting.
   prettier,
