@@ -33,9 +33,10 @@ describe("TextField", () => {
 describe("Select", () => {
   it("renders the options in order, with the given one selected", () => {
     render(
-      <label>
-        Status
+      <>
+        <label htmlFor="status">Status</label>
         <Select
+          id="status"
           name="status"
           defaultValue="b"
           options={[
@@ -43,7 +44,7 @@ describe("Select", () => {
             { value: "b", label: "Second" },
           ]}
         />
-      </label>,
+      </>,
     );
 
     const select = screen.getByLabelText("Status");
@@ -69,10 +70,13 @@ describe("Button", () => {
   it("is primary unless told otherwise", () => {
     render(<Button type="submit">Sign in</Button>);
 
-    expect(screen.getByRole("button", { name: "Sign in" })).toHaveAttribute(
-      "data-variant",
-      "primary",
-    );
+    expect(screen.getByRole("button", { name: "Sign in" })).toHaveClass("MuiButton-contained");
+  });
+
+  it("is a plain text button as ghost", () => {
+    render(<Button variant="ghost">Sign out</Button>);
+
+    expect(screen.getByRole("button", { name: "Sign out" })).toHaveClass("MuiButton-text");
   });
 
   it("can look like a button while being a link", () => {
@@ -80,6 +84,6 @@ describe("Button", () => {
 
     const link = screen.getByRole("link", { name: "Create an account" });
     expect(link).toHaveAttribute("href", "/register");
-    expect(link).toHaveAttribute("data-variant", "ghost");
+    expect(link).toHaveClass("MuiButton-text");
   });
 });

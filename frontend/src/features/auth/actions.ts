@@ -22,7 +22,9 @@ export async function signIn(_: AuthFormState, form: FormData): Promise<AuthForm
     return { error: result.error, email };
   }
   await startSession(result.token);
-  redirect("/");
+  // Straight to the list, not "/": the config redirect from "/" doesn't change the URL on
+  // a client-side navigation, so the list would show under "/".
+  redirect("/applications");
 }
 
 export async function register(previous: AuthFormState, form: FormData): Promise<AuthFormState> {

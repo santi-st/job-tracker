@@ -33,7 +33,41 @@ export const theme = createTheme({
   components: {
     MuiButton: {
       defaultProps: { disableElevation: true },
-      styleOverrides: { root: { minHeight: touchTarget } },
+      styleOverrides: { root: { minHeight: touchTarget, paddingInline: 20 } },
     },
+    // Fields and selects at the touch target height: 12 px above and below a 24 px line.
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { minHeight: touchTarget, backgroundColor: colors.surface },
+        input: { paddingBlock: 12, paddingInline: 12, height: px(text.body.line) },
+        notchedOutline: { borderColor: colors.border },
+      },
+    },
+    MuiFormLabel: {
+      styleOverrides: {
+        root: {
+          marginBottom: 4,
+          color: colors.text,
+          fontSize: px(text.label.size),
+          lineHeight: px(text.label.line),
+          fontWeight: 500,
+        },
+      },
+    },
+    MuiFormHelperText: { styleOverrides: { root: { marginInline: 0 } } },
+    // The design's error pair (danger-soft background, red text), checked for contrast.
+    MuiAlert: {
+      styleOverrides: {
+        root: {
+          variants: [
+            {
+              props: { variant: "standard", severity: "error" },
+              style: { backgroundColor: colors.dangerSoft, color: colors.redText },
+            },
+          ],
+        },
+      },
+    },
+    MuiPaper: { styleOverrides: { outlined: { borderColor: colors.divider } } },
   },
 });

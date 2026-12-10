@@ -8,7 +8,8 @@ How it's wired:
 
 - `components/theme/tokens.ts` holds the design tokens (from `design/figma-plugin`) and is their **single source**. The MUI theme (`theme.ts`) is built from it, and so are the `--color-*`, `--text-*` and `--touch-target` CSS variables the CSS Modules use (`css-variables.ts`, emitted on `:root` by `GlobalStyles`). They can't drift apart.
 - `components/AppProviders.tsx` (a Client Component, in the root layout) wraps the app in `AppRouterCacheProvider` from `@mui/material-nextjs/v16-appRouter`, which puts the styles Emotion generates while streaming into `<head>`, so the server HTML arrives styled.
-- `enableCssLayer` puts MUI's styles in `@layer mui`. Unlayered CSS (our CSS Modules, `globals.css`) always wins over a layer, so adjusting a MUI component never means fighting its selectors.
+- `enableCssLayer` puts MUI's styles in `@layer mui`. Unlayered CSS (our CSS Modules) always wins over a layer, so adjusting a MUI component never means fighting its selectors.
+- `globals.css` declares `@layer base, mui;` and keeps its reset (`box-sizing`, `body`) in `base`, **below** MUI. Unlayered, that reset beat MUI on every element: it forced `border-box` on MUI's inputs, whose height assumes `content-box`, and the select's text vanished. The one global rule left unlayered is the focus ring, which must beat MUI's `outline: 0` on buttons; fields are left out of it because they show focus with their own border.
 
 ## Considered options
 
@@ -19,7 +20,7 @@ How it's wired:
 
 ## Consequences
 
-- **More JavaScript in the browser.** A production build went from 190.7 KB to 221.1 KB of client JS (gzip, all chunks) just for Emotion, the theme and the provider, before migrating any component. Each wrapped component adds its own. MUI's components are Client Components: what used to be HTML from the server now also ships its JavaScript.
+- **More JavaScript in the browser.** Client JS of a production build (gzip, all chunks): 190.7 KB without MUI, 221.1 KB with Emotion, the theme and the provider, **253.5 KB** with the generic components wrapped (+33%). CSS went down, from 2.3 to 1.7 KB, as styles moved to Emotion. MUI's components are Client Components: what used to be HTML from the server now also ships its JavaScript.
 - **Working without JavaScript needs care.** Where it matters (the status filter), the wrapper uses the native element (`NativeSelect`) instead of MUI's JavaScript menu.
 - **The look is Material, tuned by the theme.** Close to the wireframes, not identical. Status colors and the touch target come from the tokens, so the contrast checked in the design still holds.
 - **One place to change.** A new default, a different variant or another library is a change inside `src/components/`; features keep their props.

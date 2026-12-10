@@ -1,7 +1,18 @@
-import styles from "./StatusBadge.module.css";
+import Chip from "@mui/material/Chip";
 
-// The design's soft-background/dark-text pairs (design/figma-plugin/src/tokens.ts).
-export type Tone = "blue" | "violet" | "amber" | "green" | "red" | "gray";
+import { colors } from "./theme/tokens";
+
+// The design's soft-background/dark-text pairs, checked for contrast in the tokens.
+const TONES = {
+  blue: { bgcolor: colors.blueSoft, color: colors.blueText },
+  violet: { bgcolor: colors.violetSoft, color: colors.violetText },
+  amber: { bgcolor: colors.amberSoft, color: colors.amberText },
+  green: { bgcolor: colors.greenSoft, color: colors.greenText },
+  red: { bgcolor: colors.dangerSoft, color: colors.redText },
+  gray: { bgcolor: colors.graySoft, color: colors.grayText },
+} as const;
+
+export type Tone = keyof typeof TONES;
 
 type Props = {
   label: string;
@@ -10,9 +21,5 @@ type Props = {
 
 /** A status pill. Generic on purpose: it knows labels and tones, not Job Applications. */
 export function StatusBadge({ label, tone }: Props) {
-  return (
-    <span className={styles.badge} data-tone={tone}>
-      {label}
-    </span>
-  );
+  return <Chip size="small" label={label} sx={{ ...TONES[tone], fontWeight: 500 }} />;
 }

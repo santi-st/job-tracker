@@ -10,9 +10,11 @@ describe("StatusBadge", () => {
     expect(screen.getByText("Rejected")).toBeInTheDocument();
   });
 
-  it("applies the tone as a data attribute the CSS styles", () => {
+  it("uses the tone's soft background and dark text from the design tokens", () => {
     render(<StatusBadge label="Offer" tone="amber" />);
 
-    expect(screen.getByText("Offer")).toHaveAttribute("data-tone", "amber");
+    const badge = screen.getByText("Offer").closest(".MuiChip-root")!;
+    expect(getComputedStyle(badge).backgroundColor).toBe("rgb(255, 241, 214)"); // amberSoft
+    expect(getComputedStyle(badge).color).toBe("rgb(122, 75, 0)"); // amberText
   });
 });

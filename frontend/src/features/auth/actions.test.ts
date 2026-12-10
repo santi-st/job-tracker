@@ -24,7 +24,7 @@ describe("signIn", () => {
 
     const signingIn = signIn(EMPTY, form({ email: " ana@example.com ", password: "s3cret-pass" }));
 
-    await expect(signingIn).rejects.toThrow("redirect:/");
+    await expect(signingIn).rejects.toThrow("redirect:/applications");
     expect(logIn).toHaveBeenCalledWith("ana@example.com", "s3cret-pass");
     expect(startSession).toHaveBeenCalledWith("jwt");
   });
@@ -46,7 +46,7 @@ describe("register", () => {
     vi.mocked(registerUser).mockResolvedValue({});
     vi.mocked(logIn).mockResolvedValue({ token: "jwt" });
 
-    await expect(register(EMPTY, form(fields))).rejects.toThrow("redirect:/");
+    await expect(register(EMPTY, form(fields))).rejects.toThrow("redirect:/applications");
     expect(registerUser).toHaveBeenCalledWith({
       email: "ana@example.com",
       password: "s3cret-pass",

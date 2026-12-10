@@ -1,22 +1,37 @@
 /* The design tokens (--color-*, --text-*, --touch-target) are not declared here: they come
    from src/components/theme/tokens.ts, which AppProviders turns into CSS variables on :root,
-   so the MUI theme and these styles share one source. This file is plain CSS, outside any
-   @layer, so it wins over MUI's styles (in @layer mui). */
-* {
-  box-sizing: border-box;
+   so the MUI theme and these styles share one source.
+
+   Cascade layers decide who wins, whatever the selectors' specificity: a later layer beats
+   an earlier one, and plain CSS outside any layer (the CSS Modules) beats every layer.
+   This line fixes the order before MUI's styles (in @layer mui) show up. */
+@layer base, mui;
+
+/* Defaults only: MUI's components must be able to override them. Unlayered, this reset
+   forced border-box on MUI's inputs, whose height assumes content-box, and the select's
+   text disappeared. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-inter), system-ui, sans-serif;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-line);
+  }
 }
 
-html,
-body {
-  margin: 0;
-  background: var(--color-background);
-  color: var(--color-text);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-line);
-}
-
-:focus-visible {
+/* Unlayered on purpose: the focus ring must beat MUI's `outline: 0` on buttons. Left out:
+   - fields (inputs, selects), which show focus with their own 2 px border from the theme;
+   - elements with tabindex="-1" (the error Alert, an error StatusMessage): they take the
+     focus so screen readers read them, but they aren't controls, so a ring would only
+     suggest something to click. */
+:focus-visible:not(input, select, textarea, [tabindex="-1"]) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
