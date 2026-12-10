@@ -114,7 +114,7 @@ No single `index.ts` with everything inside — that's exactly the spaghetti I w
   - Reusable React components go in `frontend/src/components/`.
   - Frontend flows and business logic are organized by domain in `frontend/src/features/` (`applications/`, `interviews/`, `notes/`), each with its own components, hooks and rules. New domains get a new folder when a feature with its own logic and components shows up (for example `auth/`).
   - Views (the pages in `frontend/src/app/`) only compose features.
-  - Pure, cross-cutting presentation utilities live in `frontend/src/lib/`: formatting dates and currencies, mapping API statuses to visible labels.
+  - Pure, cross-cutting presentation utilities live in `frontend/src/lib/`: formatting dates and currencies, mapping API statuses to visible labels. The one exception is `lib/api/`: the server-only API client and the types generated from the API's OpenAPI document (`npm run gen:api`; never edit `schema.d.ts` by hand).
   - The rule for `components/` vs `features/`: a component goes in `components/` if it doesn't know the shape of any domain entity (it only takes generic props: strings, numbers, callbacks) — for example a status badge, a paginator, an error message. If it knows the shape of `JobApplication`, `Interview`, `Note` or another entity, it goes in the matching `features/` folder.
   - Tools that only exist for demos or evaluation go in `frontend/src/dev-tools/`, apart from any real feature, so an evaluation tool is never mistaken for product functionality.
 - **Alternatives considered:** keeping the whole interface in view files; grouping only by technical type; keeping presentation rules inside the components.

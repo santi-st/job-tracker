@@ -21,6 +21,26 @@ Fast Refresh works in compose through polling (`WATCH_POLL_INTERVAL_MS`, see `ne
 | `API_URL`                | Where the Next.js **server** finds the API (`http://api:8000` in compose). Server-side only: no `NEXT_PUBLIC_` prefix, so it's never shipped to the browser. |
 | `WATCH_POLL_INTERVAL_MS` | File polling interval for Fast Refresh in Docker. Unset = no polling.                                                                                        |
 
+## Sign in and the session
+
+The browser never talks to the API. Next.js does, from its server:
+
+1. The sign in form posts to a **Server Action** (`features/auth/actions.ts`), which calls `POST /auth/login` on the API.
+2. The JWT goes into an **httpOnly** cookie (`features/auth/session.ts`): browser JavaScript can't read it, so an XSS can't steal it. It expires together with the token.
+3. Pages that need the User call `getCurrentUser()` (`features/auth/current-user.ts`), which sends the token to `GET /auth/me`. No cookie or a 401 → redirect to `/sign-in`; any other API failure → `app/error.tsx`, without signing the User out.
+
+The component that reads the session sits behind `<Suspense>` (with Cache Components that's required), so without a session the page shows "Loading…" for a moment before the redirect.
+
+## API types
+
+`src/lib/api/schema.d.ts` is generated from the API's OpenAPI document. After changing the API:
+
+```bash
+docker compose exec frontend npm run gen:api
+```
+
+`lib/api/client.ts` uses it through `openapi-fetch`: a path, body or field the API doesn't have is a type error.
+
 ## Checks
 
 ```bash
@@ -38,10 +58,11 @@ ESLint looks for bugs and Prettier decides the formatting: `eslint-config-pretti
 
 ```
 src/
-  app/          Routes (App Router). Pages only compose features.
+  app/          Routes (App Router). Pages only compose features. (auth)/ groups sign in and register.
   components/   Generic UI: knows no domain entity (StatusBadge, paginator, error message)
-  features/     One folder per domain (applications/, interviews/, notes/): its components, hooks and rules
+  features/     One folder per domain (auth/, applications/, …): its components, actions and rules
   lib/          Pure cross-cutting helpers: date/currency formatting, API status → label
+  lib/api/      Server-only API client + generated types (the one non-presentation part of lib/)
   dev-tools/    Demo or evaluation helpers only, never product features
 ```
 

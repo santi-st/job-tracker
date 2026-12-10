@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
     rules: {
       // The project's cyclomatic complexity threshold (CLAUDE.md).
       complexity: ["error", 10],
+      // A leading underscore marks a parameter that's there for the signature only.
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
     },
   },
   // Last on purpose: turns off every style rule that would fight Prettier.

@@ -6,5 +6,7 @@ coverage/
 node_modules/
 package-lock.json
 next-env.d.ts
+# Generated from the API's OpenAPI document (npm run gen:api).
+src/lib/api/schema.d.ts
 # Next.js rewrites this file on `next dev`.
 AGENTS.md

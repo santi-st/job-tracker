@@ -17,12 +17,15 @@
     "coverage": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "duplication": "jscpd src --min-lines 5 --min-tokens 50"
+    "duplication": "jscpd src --min-lines 5 --min-tokens 50 --ignore \"**/schema.d.ts\"",
+    "gen:api": "openapi-typescript http://api:8000/openapi.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
     "next": "16.5.1",
+    "openapi-fetch": "^0.17.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
@@ -38,6 +41,7 @@
     "eslint-config-prettier": "^10.2.0",
     "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.2",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",

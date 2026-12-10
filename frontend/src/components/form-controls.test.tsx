@@ -1,0 +1,59 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { Alert } from "./Alert";
+import { Button, LinkButton } from "./Button";
+import { TextField } from "./TextField";
+
+describe("TextField", () => {
+  it("is found by its label, so the label is really attached to the input", () => {
+    render(<TextField label="Email" name="email" type="email" />);
+
+    expect(screen.getByLabelText("Email")).toHaveAttribute("name", "email");
+  });
+
+  it("links the hint to the input, so screen readers read it too", () => {
+    render(<TextField label="Password" name="password" hint="Between 8 and 128 characters" />);
+
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      "Between 8 and 128 characters",
+    );
+  });
+
+  it("passes input attributes through", () => {
+    render(<TextField label="Email" name="email" required defaultValue="ana@example.com" />);
+
+    const input = screen.getByLabelText("Email");
+    expect(input).toBeRequired();
+    expect(input).toHaveValue("ana@example.com");
+  });
+});
+
+describe("Alert", () => {
+  it("is announced and takes the focus when it appears", () => {
+    render(<Alert>Incorrect email or password.</Alert>);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Incorrect email or password.");
+    expect(alert).toHaveFocus();
+  });
+});
+
+describe("Button", () => {
+  it("is primary unless told otherwise", () => {
+    render(<Button type="submit">Sign in</Button>);
+
+    expect(screen.getByRole("button", { name: "Sign in" })).toHaveAttribute(
+      "data-variant",
+      "primary",
+    );
+  });
+
+  it("can look like a button while being a link", () => {
+    render(<LinkButton href="/register">Create an account</LinkButton>);
+
+    const link = screen.getByRole("link", { name: "Create an account" });
+    expect(link).toHaveAttribute("href", "/register");
+    expect(link).toHaveAttribute("data-variant", "ghost");
+  });
+});

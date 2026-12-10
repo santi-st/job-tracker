@@ -1,16 +1,8 @@
 import type { Tone } from "@/components/StatusBadge";
+import type { components } from "@/lib/api/schema";
 
-// The API's closed set of Job Application Statuses (CONTEXT.md), in lifecycle order.
-export const APPLICATION_STATUSES = [
-  "applied",
-  "interviewing",
-  "offer",
-  "accepted",
-  "rejected",
-  "withdrawn",
-] as const;
-
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+// Generated from the API: a status added there shows up here as a type error below.
+export type ApplicationStatus = components["schemas"]["ApplicationStatus"];
 
 type StatusDisplay = { label: string; tone: Tone };
 
@@ -24,6 +16,9 @@ const DISPLAY: Record<ApplicationStatus, StatusDisplay> = {
   rejected: { label: "Rejected", tone: "red" },
   withdrawn: { label: "Withdrawn", tone: "gray" },
 };
+
+// In lifecycle order (CONTEXT.md), for filters and legends.
+export const APPLICATION_STATUSES = Object.keys(DISPLAY) as ApplicationStatus[];
 
 export function applicationStatusDisplay(status: ApplicationStatus): StatusDisplay {
   return DISPLAY[status];

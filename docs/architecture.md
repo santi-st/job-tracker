@@ -20,7 +20,7 @@ flowchart LR
     end
 
     user -- "HTTP (pages)" --> frontend
-    frontend -. "HTTP + JWT<br/>(server side, API_URL)<br/>planned: sign in" .-> api
+    frontend -- "HTTP + JWT<br/>(server side, API_URL)" --> api
     user -- "HTTP + JWT<br/>/auth, /applications, …/interviews, …/notes" --> api
     api -- "SQL (asyncpg)<br/>change + its Event<br/>in one commit" --> db
     worker -- "SQL (asyncpg)<br/>outbox every 5 s<br/>reminders every 15 min" --> db
@@ -30,7 +30,7 @@ flowchart LR
 
 | Container | What it does | Why it exists |
 |---|---|---|
-| **frontend** | The web interface (Next.js). For now a skeleton: design tokens, tooling, no API calls yet. Next step: sign in, with its server calling the API over the compose network. | The browser never holds the JWT in JavaScript, and the API needs no CORS. Frontend practice ground; see [frontend/README.md](../frontend/README.md). |
+| **frontend** | The web interface (Next.js): sign in, register and sign out so far. Its server calls the API over the compose network and keeps the JWT in an httpOnly cookie. | The browser never holds the JWT in JavaScript, and the API needs no CORS. Frontend practice ground; see [frontend/README.md](../frontend/README.md). |
 | **api** | The main API: auth (JWT), Job Applications, Interviews, Notes. Runs the migrations on startup (`entrypoint.sh`). | It's the system of record and the FastAPI practice ground. All business rules live here. |
 | **worker** | Two loops in one process: the **outbox relay** (every `OUTBOX_INTERVAL_SECONDS`) delivers the Events the API saved; the **reminders** (every `REMINDER_INTERVAL_MINUTES`) queue a Reminder for each Interview less than `REMINDER_WINDOW_HOURS` away. | Nothing that has to survive a restart or wait for a timer can live in a request. Same code and image as the API (it reuses repositories, services and the notifier client), different process. See [ADR 0004](adr/0004-reminders-worker-at-least-once.md) and [ADR 0005](adr/0005-transactional-outbox.md). |
 | **notifier** | Receives Events, turns them into a Notification (subject + body), drops duplicates, and "sends" it (a log line for now). | Separate on purpose: it's the Node learning zone, and it gives a real case for discussing service-to-service communication. |
