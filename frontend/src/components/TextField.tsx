@@ -21,7 +21,7 @@ export function TextField({ label, hint, ...input }: Props) {
       </label>
       <input
         id={id}
-        className={styles.input}
+        className={styles.control}
         aria-describedby={hint ? hintId : undefined}
         {...input}
       />

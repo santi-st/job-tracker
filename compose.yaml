@@ -109,6 +109,8 @@ services:
     environment:
       # Server-side only (no NEXT_PUBLIC_ prefix): never shipped to the browser.
       API_URL: http://api:8000
+      # IANA zone dates are shown in (formatted on the server, see src/lib/dates.ts).
+      TIME_ZONE: ${TIME_ZONE:-America/Argentina/Buenos_Aires}
       # See next.config.ts: Windows bind mounts need polling for Fast Refresh.
       WATCH_POLL_INTERVAL_MS: ${WATCH_POLL_INTERVAL_MS:-1000}
     # 3000 on the host is the notifier's.

@@ -1,11 +1,8 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { apiClient } from "@/lib/api/client";
-
-import { readSessionToken } from "./session";
+import { authedApi, failedResponse } from "./authed-api";
 
 /** Only what the interface shows: never the raw API User or the token. */
 export type CurrentUser = { email: string; fullName: string | null };
@@ -17,18 +14,10 @@ export type CurrentUser = { email: string; fullName: string | null };
  * `cache` makes several calls during the same request hit the API only once.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
-  const token = await readSessionToken();
-  if (!token) {
-    redirect("/sign-in");
-  }
-  const { data, response } = await apiClient(token).GET("/auth/me");
-  // Expired or tampered token. The stale cookie stays until the next sign in replaces it:
-  // a page can't delete cookies, only a Server Action or a Route Handler can.
-  if (response.status === 401) {
-    redirect("/sign-in");
-  }
+  const api = await authedApi();
+  const { data, response } = await api.GET("/auth/me");
   if (!data) {
-    throw new Error(`The API answered ${response.status} to /auth/me`);
+    failedResponse(response, "/auth/me");
   }
   return { email: data.email, fullName: data.full_name };
 });

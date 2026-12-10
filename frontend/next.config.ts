@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   ...(pollIntervalMs && { watchOptions: { pollIntervalMs } }),
+  // The tracker's home is the list. A config redirect answers before any rendering, so "/"
+  // needs no page of its own. Not permanent: browsers would cache a 308 for good.
+  redirects: async () => [{ source: "/", destination: "/applications", permanent: false }],
 };
 
 export default nextConfig;

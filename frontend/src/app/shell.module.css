@@ -1,10 +1,11 @@
+/* The frame shared by the signed-in pages and the root error page. */
 .main {
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 32px 16px;
+  padding: 24px 16px 48px;
 }
 
-.header {
+.topBar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -13,13 +14,16 @@
   margin-bottom: 24px;
 }
 
+.brand {
+  font-weight: 600;
+}
+
 .title {
-  margin: 0;
+  margin: 0 0 16px;
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
 }
 
 .muted {
-  margin: 0;
   color: var(--color-muted);
 }

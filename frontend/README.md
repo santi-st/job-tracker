@@ -19,6 +19,7 @@ Fast Refresh works in compose through polling (`WATCH_POLL_INTERVAL_MS`, see `ne
 | Variable                 | What for                                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `API_URL`                | Where the Next.js **server** finds the API (`http://api:8000` in compose). Server-side only: no `NEXT_PUBLIC_` prefix, so it's never shipped to the browser. |
+| `TIME_ZONE`              | IANA zone dates are shown in (default UTC). Dates are formatted on the server only: see `src/lib/dates.ts` for why.                                          |
 | `WATCH_POLL_INTERVAL_MS` | File polling interval for Fast Refresh in Docker. Unset = no polling.                                                                                        |
 
 ## Sign in and the session
@@ -30,6 +31,16 @@ The browser never talks to the API. Next.js does, from its server:
 3. Pages that need the User call `getCurrentUser()` (`features/auth/current-user.ts`), which sends the token to `GET /auth/me`. No cookie or a 401 → redirect to `/sign-in`; any other API failure → `app/error.tsx`, without signing the User out.
 
 The component that reads the session sits behind `<Suspense>` (with Cache Components that's required), so without a session the page shows "Loading…" for a moment before the redirect.
+
+## Pages
+
+| Route                   | What                                                                                                           | Wireframe |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------- |
+| `/`                     | Redirects to `/applications` (`next.config.ts`, before any rendering)                                          |           |
+| `/sign-in`, `/register` | Sign in and create an account                                                                                  | 1.1–1.3   |
+| `/applications`         | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states | 2.1–2.5   |
+
+Errors: `app/applications/error.tsx` replaces the list when it can't load (2.5), keeping the top bar. An error in a **layout** skips its own segment's `error.tsx`, so the top bar's `UserMenu` catches API failures itself and only drops the greeting.
 
 ## API types
 
@@ -60,7 +71,7 @@ ESLint looks for bugs and Prettier decides the formatting: `eslint-config-pretti
 src/
   app/          Routes (App Router). Pages only compose features. (auth)/ groups sign in and register.
   components/   Generic UI: knows no domain entity (StatusBadge, paginator, error message)
-  features/     One folder per domain (auth/, applications/, …): its components, actions and rules
+  features/     One folder per domain (auth/, applications/): its components, queries, actions and rules
   lib/          Pure cross-cutting helpers: date/currency formatting, API status → label
   lib/api/      Server-only API client + generated types (the one non-presentation part of lib/)
   dev-tools/    Demo or evaluation helpers only, never product features

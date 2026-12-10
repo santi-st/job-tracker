@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { Alert } from "./Alert";
 import { Button, LinkButton } from "./Button";
+import { Select } from "./Select";
 import { TextField } from "./TextField";
 
 describe("TextField", () => {
@@ -26,6 +27,31 @@ describe("TextField", () => {
     const input = screen.getByLabelText("Email");
     expect(input).toBeRequired();
     expect(input).toHaveValue("ana@example.com");
+  });
+});
+
+describe("Select", () => {
+  it("renders the options in order, with the given one selected", () => {
+    render(
+      <label>
+        Status
+        <Select
+          name="status"
+          defaultValue="b"
+          options={[
+            { value: "a", label: "First" },
+            { value: "b", label: "Second" },
+          ]}
+        />
+      </label>,
+    );
+
+    const select = screen.getByLabelText("Status");
+    expect(select).toHaveValue("b");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "First",
+      "Second",
+    ]);
   });
 });
 
