@@ -1,6 +1,6 @@
 ---
 name: quality-check
-description: Checks cyclomatic complexity, CRAP score, duplication (DRY) and test coverage/quality in api/ (FastAPI) and notifier/ (Node). Use before closing any project stage, or when asked to "check quality", "check complexity", "review coverage" or similar.
+description: Checks cyclomatic complexity, CRAP score, duplication (DRY) and test coverage/quality in api/ (FastAPI), notifier/ (Node) and frontend/ (Next.js). Use before closing any project stage, or when asked to "check quality", "check complexity", "review coverage" or similar.
 ---
 
 # Quality check
@@ -16,9 +16,10 @@ Look at what exists before assuming anything:
 ```bash
 ls api/ 2>/dev/null
 ls notifier/ 2>/dev/null
+ls frontend/ 2>/dev/null
 ```
 
-If either service doesn't exist yet or has no code of its own (beyond an empty scaffold), say so explicitly in the report and continue only with the one that has content.
+If any of the three services doesn't exist yet or has no code of its own (beyond an empty scaffold), say so explicitly in the report and continue only with the ones that have content.
 
 ## 2. `api/` (Python/FastAPI)
 
@@ -92,6 +93,20 @@ Look at the % for `src/services/` specifically.
 
 **Duplication**: the `jscpd` run in the previous step already covers `notifier/src` if that path was passed.
 
+## 3b. `frontend/` (Next.js)
+
+Same criteria, with the scripts in `frontend/package.json`, run inside the container:
+
+```bash
+docker compose exec frontend npm run lint          # complexity: ["error", 10] + React hooks rules; fails on warnings
+docker compose exec frontend npm run format:check  # Prettier
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm run coverage      # covers src/components, src/features, src/lib
+docker compose exec frontend npm run duplication   # jscpd on src/
+```
+
+The 80% threshold applies to `src/features/` and `src/lib/` (where the frontend's logic lives). Pages in `src/app/` only compose and aren't unit-tested (Vitest can't render async Server Components). CRAP: same manual calculation, for functions in `features/` and `lib/`. Also check the `useEffect` rule from CLAUDE.md: list every `useEffect` (`grep -rn useEffect frontend/src`) and confirm each one has the comment naming the external system it syncs with.
+
 ## 4. If a tool is missing
 
 If this environment's network is restricted and new packages can't be installed, don't try silently and don't ignore it: say explicitly which metric couldn't be computed and why (e.g. "couldn't compute CRAP in notifier/ because ESLint isn't installed — I'll add it once we have network access or it's run locally").
@@ -111,6 +126,9 @@ Build the report in this shape, without inventing numbers you didn't run:
 
 ### notifier/ (Node)
 - (same format)
+
+### frontend/ (Next.js)
+- (same format, plus Prettier and the useEffect check)
 
 ### Verdict
 ✅ Stage ready to close — or — ⚠️ Pending: <concrete, actionable list of what to fix before moving on>

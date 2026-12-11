@@ -1,0 +1,22 @@
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 360px;
+  margin-bottom: 24px;
+}
+
+.filterLabel {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  font-weight: 500;
+}
+
+.filterRow {
+  display: flex;
+  gap: 8px;
+}
+
+.select {
+  flex: 1;
+}
