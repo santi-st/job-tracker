@@ -1,0 +1,120 @@
+import { render, screen, within } from "@testing-library/react";
+import { notFound } from "next/navigation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { listInterviews, type InterviewItem } from "@/features/interviews/queries";
+
+import { ApplicationDetail } from "./ApplicationDetail";
+import { ApplicationDetailSkeleton } from "./ApplicationDetailSkeleton";
+import { getApplication, type ApplicationDetail as Detail } from "./queries";
+
+vi.mock("./queries", () => ({ getApplication: vi.fn() }));
+vi.mock("@/features/interviews/queries", () => ({ listInterviews: vi.fn() }));
+vi.mock("next/navigation", () => import("../../../test/next-navigation"));
+
+const ACME: Detail = {
+  id: 7,
+  company: "Acme Data",
+  position: "Senior Fullstack Engineer",
+  status: "interviewing",
+  jobUrl: "https://example.com/jobs/1",
+};
+const NOW = new Date("2026-12-11T12:00:00Z");
+const UPCOMING: InterviewItem = { id: 3, scheduledAt: "2026-12-12T18:00:00Z", status: "scheduled" };
+const PAST: InterviewItem = { id: 2, scheduledAt: "2026-11-30T14:00:00Z", status: "scheduled" };
+const DONE: InterviewItem = { id: 1, scheduledAt: "2026-11-20T13:00:00Z", status: "completed" };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  vi.stubEnv("TIME_ZONE", "America/Argentina/Buenos_Aires");
+  vi.mocked(getApplication).mockResolvedValue(ACME);
+  vi.mocked(listInterviews).mockResolvedValue([UPCOMING, PAST, DONE]);
+});
+
+// An async Server Component: awaiting it gives the JSX it renders.
+async function renderDetail(id = 7) {
+  render(await ApplicationDetail({ id }));
+}
+
+describe("ApplicationDetail", () => {
+  it("is titled by the position, with the company and status in its summary (wireframe 3.1)", async () => {
+    await renderDetail();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Senior Fullstack Engineer" }),
+    ).toBeInTheDocument();
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("Acme Data")).toBeInTheDocument();
+    expect(within(summary).getByText("Interviewing")).toBeInTheDocument();
+  });
+
+  it("asks for the Job Application and its Interviews at the same time", async () => {
+    await renderDetail();
+
+    expect(getApplication).toHaveBeenCalledWith(7);
+    expect(listInterviews).toHaveBeenCalledWith(7);
+  });
+
+  it("opens the job posting in a new tab, and says so", async () => {
+    await renderDetail();
+
+    const posting = screen.getByRole("link", { name: "Open job posting (new tab)" });
+    expect(posting).toHaveAttribute("href", "https://example.com/jobs/1");
+    expect(posting).toHaveAttribute("target", "_blank");
+    expect(posting).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("has no posting link when there's no URL", async () => {
+    vi.mocked(getApplication).mockResolvedValue({ ...ACME, jobUrl: null });
+
+    await renderDetail();
+
+    expect(screen.queryByRole("link", { name: /job posting/ })).not.toBeInTheDocument();
+  });
+
+  it("lists the Interviews newest first, with the year and in the User's time zone", async () => {
+    await renderDetail();
+
+    const interviews = within(screen.getByRole("region", { name: "Interviews" }));
+    const items = interviews.getAllByRole("listitem");
+    expect(
+      items.map((item) => within(item).getByRole("heading", { level: 3 }).textContent),
+    ).toEqual(["Sat 12 Dec 2026, 15:00", "Mon 30 Nov 2026, 11:00", "Fri 20 Nov 2026, 10:00"]);
+    expect(within(items[2]).getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("asks whether a past scheduled Interview took place, and only that one", async () => {
+    await renderDetail();
+
+    const hints = screen.getAllByText("This date has passed. Did it take place?");
+    expect(hints).toHaveLength(1);
+    expect(hints[0].closest("li")).toHaveTextContent("Mon 30 Nov 2026");
+  });
+
+  it("says so when there are no Interviews yet", async () => {
+    vi.mocked(listInterviews).mockResolvedValue([]);
+
+    await renderDetail();
+
+    expect(screen.getByText("No interviews yet.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the Job Application", () => vi.mocked(getApplication).mockResolvedValue(null)],
+    ["its Interviews", () => vi.mocked(listInterviews).mockResolvedValue(null)],
+  ])("is not found when the API doesn't find %s", async (_, arrange) => {
+    arrange();
+
+    await expect(renderDetail()).rejects.toThrow("notFound");
+    expect(notFound).toHaveBeenCalled();
+  });
+});
+
+describe("ApplicationDetailSkeleton", () => {
+  it("announces 'Loading' once", () => {
+    render(<ApplicationDetailSkeleton />);
+
+    expect(screen.getByRole("status")).toHaveAccessibleName("Loading Job Application");
+  });
+});

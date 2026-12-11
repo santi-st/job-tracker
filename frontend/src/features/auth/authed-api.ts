@@ -19,6 +19,15 @@ export async function authedApi() {
 }
 
 /**
+ * Whether the API said "this doesn't exist for you": a 404 (missing, or another User's)
+ * or a 422 on an id it could never store (0, a huge number). Pages show not found for
+ * both. One place decides it, so every query of an entity agrees.
+ */
+export function meansNotFound(response: Response): boolean {
+  return response.status === 404 || response.status === 422;
+}
+
+/**
  * What to do when the API answered without data. A 401 means the token expired or was
  * tampered with: sign in again. Anything else is a real failure, for the nearest
  * error.tsx; it must NOT sign the User out.

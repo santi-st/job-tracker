@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { logIn, registerUser } from "./api";
+import { apiAnswers } from "../../../test/api";
 
-function apiAnswers(status: number, body: object) {
-  const fetch = vi.fn(async (_request: Request) => Response.json(body, { status }));
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
+import { logIn, registerUser } from "./api";
 
 function sentRequest(fetch: ReturnType<typeof apiAnswers>): Request {
   return fetch.mock.calls[0][0];

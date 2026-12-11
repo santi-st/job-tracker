@@ -1,6 +1,6 @@
 import "server-only";
 
-import { authedApi, failedResponse } from "@/features/auth/authed-api";
+import { authedApi, failedResponse, meansNotFound } from "@/features/auth/authed-api";
 import type { components } from "@/lib/api/schema";
 import type { ApplicationStatus } from "@/lib/application-status";
 
@@ -39,4 +39,32 @@ export async function listApplications(status?: ApplicationStatus): Promise<Appl
     failedResponse(response, "/applications");
   }
   return data.map(toSummary);
+}
+
+/** What the detail's summary shows. */
+export type ApplicationDetail = {
+  id: number;
+  company: string;
+  position: string;
+  status: ApplicationStatus;
+  jobUrl: string | null;
+};
+
+/**
+ * One Job Application, or null when it doesn't exist for this User (see meansNotFound).
+ * The API answers 404 for another User's too, so nobody can tell whether an id is taken.
+ */
+export async function getApplication(id: number): Promise<ApplicationDetail | null> {
+  const api = await authedApi();
+  const { data, response } = await api.GET("/applications/{application_id}", {
+    params: { path: { application_id: id } },
+  });
+  if (meansNotFound(response)) {
+    return null;
+  }
+  if (!data) {
+    failedResponse(response, `/applications/${id}`);
+  }
+  const { company, position, status, job_url } = data;
+  return { id: data.id, company, position, status, jobUrl: job_url };
 }
