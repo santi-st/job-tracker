@@ -6,3 +6,8 @@ import { vi } from "vitest";
 export const redirect = vi.fn((url: string) => {
   throw new Error(`redirect:${url}`);
 });
+
+// notFound() also throws, to render the nearest not-found.tsx.
+export const notFound = vi.fn(() => {
+  throw new Error("notFound");
+});

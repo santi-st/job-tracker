@@ -1,0 +1,29 @@
+import { LinkButton } from "@/components/Button";
+import { Panel } from "@/components/Panel";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Text } from "@/components/Text";
+import { applicationStatusDisplay } from "@/lib/application-status";
+
+import type { ApplicationDetail } from "./queries";
+
+/**
+ * The detail's summary panel (wireframe 3.1). Read-only for now: Change status, Edit and
+ * Delete come with the forms.
+ */
+export function ApplicationSummary({ application }: { application: ApplicationDetail }) {
+  const { company, status, jobUrl } = application;
+  return (
+    // No visible heading in the wireframe, so the region is named with aria-label.
+    <Panel component="section" aria-label="Summary">
+      <StatusBadge {...applicationStatusDisplay(status)} />
+      <Text muted>{company}</Text>
+      {jobUrl && (
+        // The name says it opens a new tab: nobody should be surprised by it.
+        // rel: the posting's page gets no handle on this tab (noopener) and no referrer.
+        <LinkButton href={jobUrl} target="_blank" rel="noopener noreferrer">
+          Open job posting (new tab)
+        </LinkButton>
+      )}
+    </Panel>
+  );
+}

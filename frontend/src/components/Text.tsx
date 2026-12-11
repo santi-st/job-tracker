@@ -16,6 +16,8 @@ type Props = {
   /** Secondary text: the design's muted color, still AA on the surface. */
   muted?: boolean;
   strong?: boolean;
+  /** For aria-labelledby: a section named by its heading. */
+  id?: string;
   children: ReactNode;
 };
 
@@ -25,11 +27,13 @@ export function Text({
   component,
   muted = false,
   strong = false,
+  id,
   children,
 }: Props) {
   const style = VARIANTS[variant];
   return (
     <Typography
+      id={id}
       variant={style.variant}
       component={component ?? style.component}
       sx={{ color: muted ? "text.secondary" : undefined, fontWeight: strong ? 600 : undefined }}

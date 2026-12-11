@@ -39,6 +39,7 @@ The component that reads the session sits behind `<Suspense>` (with Cache Compon
 | `/`                     | Redirects to `/applications` (`next.config.ts`, before any rendering)                                          |           |
 | `/sign-in`, `/register` | Sign in and create an account                                                                                  | 1.1–1.3   |
 | `/applications`         | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states | 2.1–2.5   |
+| `/applications/[id]`    | One Job Application and its Interviews, read-only; not found for a missing, foreign or invalid id              | 3.1, D2   |
 
 Errors: `app/applications/error.tsx` replaces the list when it can't load (2.5), keeping the top bar. An error in a **layout** skips its own segment's `error.tsx`, so the top bar's `UserMenu` catches API failures itself and only drops the greeting.
 

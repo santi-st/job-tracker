@@ -2,10 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { AppProviders } from "./AppProviders";
+import { BackLink } from "./BackLink";
 import { CardGrid } from "./CardGrid";
 import { CardLink } from "./CardLink";
 import { PageContainer, TopBar } from "./PageContainer";
+import { Panel } from "./Panel";
 import { Text } from "./Text";
+import { TwoColumns } from "./TwoColumns";
 
 describe("CardLink", () => {
   it("makes the whole card one link, with its content inside", () => {
@@ -83,5 +86,37 @@ describe("PageContainer and TopBar", () => {
     const main = screen.getByRole("main");
     const header = within(main).getByText("Job Tracker").closest("header")!;
     expect(within(header).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+});
+
+describe("BackLink", () => {
+  it("is named by where it goes: the arrow is decoration, not read aloud", () => {
+    render(<BackLink href="/applications">Job Applications</BackLink>);
+
+    expect(screen.getByRole("link", { name: "Job Applications" })).toHaveAttribute(
+      "href",
+      "/applications",
+    );
+  });
+});
+
+describe("Panel", () => {
+  it("can be a named region, so its heading introduces it", () => {
+    render(
+      <Panel component="section" aria-labelledby="summary-title">
+        <h2 id="summary-title">Summary</h2>
+      </Panel>,
+    );
+
+    expect(screen.getByRole("region", { name: "Summary" })).toBeInTheDocument();
+  });
+});
+
+describe("TwoColumns", () => {
+  it("keeps the reading order: first, then second", () => {
+    render(<TwoColumns first={<p>Summary</p>} second={<p>Interviews</p>} />);
+
+    const texts = screen.getAllByText(/Summary|Interviews/).map((node) => node.textContent);
+    expect(texts).toEqual(["Summary", "Interviews"]);
   });
 });

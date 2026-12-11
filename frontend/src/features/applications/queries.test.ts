@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readSessionToken } from "@/features/auth/session";
 
-import { listApplications } from "./queries";
+import { apiAnswers } from "../../../test/api";
+
+import { getApplication, listApplications } from "./queries";
 
 vi.mock("@/features/auth/session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
@@ -24,12 +26,6 @@ const ACME = {
     updated_at: "2026-12-02T12:00:00Z",
   },
 };
-
-function apiAnswers(status: number, body: unknown) {
-  const fetch = vi.fn(async (_request: Request) => Response.json(body, { status }));
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
 
 beforeEach(() => vi.mocked(readSessionToken).mockResolvedValue("jwt"));
 afterEach(() => vi.unstubAllGlobals());
@@ -85,5 +81,45 @@ describe("listApplications", () => {
     apiAnswers(500, { code: "internal_error", detail: "Internal server error" });
 
     await expect(listApplications()).rejects.toThrow("The API answered 500 to /applications");
+  });
+});
+
+describe("getApplication", () => {
+  it("returns what the detail shows", async () => {
+    apiAnswers(200, { ...ACME, job_url: "https://example.com/jobs/1" });
+
+    expect(await getApplication(7)).toEqual({
+      id: 7,
+      company: "Acme Data",
+      position: "Senior Fullstack Engineer",
+      status: "interviewing",
+      jobUrl: "https://example.com/jobs/1",
+    });
+  });
+
+  it("asks for that one Job Application", async () => {
+    const fetch = apiAnswers(200, ACME);
+
+    await getApplication(7);
+
+    expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe("/applications/7");
+  });
+
+  it("is null when it doesn't exist, or belongs to someone else (both are a 404)", async () => {
+    apiAnswers(404, { code: "job_application_not_found", detail: "Job Application not found" });
+
+    expect(await getApplication(7)).toBeNull();
+  });
+
+  it("is null for an id the API can't store (a 422), like 0 or a huge number", async () => {
+    apiAnswers(422, { code: "validation_error", detail: "Invalid input" });
+
+    expect(await getApplication(0)).toBeNull();
+  });
+
+  it("lets error.tsx handle any other failure", async () => {
+    apiAnswers(500, { code: "internal_error", detail: "Internal server error" });
+
+    await expect(getApplication(7)).rejects.toThrow("The API answered 500 to /applications/7");
   });
 });

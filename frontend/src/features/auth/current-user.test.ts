@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiAnswers } from "../../../test/api";
+
 import { getCurrentUser } from "./current-user";
 import { readSessionToken } from "./session";
 
 vi.mock("./session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
-
-function apiAnswers(status: number, body: object) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json(body, { status })),
-  );
-}
 
 beforeEach(() => vi.mocked(readSessionToken).mockResolvedValue("jwt"));
 afterEach(() => vi.unstubAllGlobals());

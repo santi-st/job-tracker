@@ -10,13 +10,13 @@ describe("StatusMessage", () => {
       <StatusMessage
         title="Nothing with this status"
         text="No Job Application is Accepted."
-        action={<a href="/applications">Clear filter</a>}
+        action={<button type="button">Clear filter</button>}
       />,
     );
 
     expect(screen.getByRole("heading", { name: "Nothing with this status" })).toBeInTheDocument();
     expect(screen.getByText("No Job Application is Accepted.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Clear filter" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filter" })).toBeInTheDocument();
   });
 
   it("is quiet by default: an empty list isn't an error", () => {

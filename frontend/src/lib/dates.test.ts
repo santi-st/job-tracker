@@ -15,6 +15,12 @@ describe("formatDateTime", () => {
       "Thu 10 Dec, 15:00",
     );
   });
+
+  it("can add the year, for dates that may be far away (an interview history)", () => {
+    expect(formatDateTime("2026-12-10T18:00:00Z", "UTC", { withYear: true })).toBe(
+      "Thu 10 Dec 2026, 18:00",
+    );
+  });
 });
 
 describe("displayTimeZone", () => {

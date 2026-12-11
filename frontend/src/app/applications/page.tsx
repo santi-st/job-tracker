@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Text } from "@/components/Text";
 import { ApplicationList } from "@/features/applications/ApplicationList";
 import { ApplicationListSkeleton } from "@/features/applications/ApplicationListSkeleton";
-import { parseStatusFilter } from "@/features/applications/filters";
+import { parseStatusFilter } from "@/features/applications/url-params";
 import { StatusFilter } from "@/features/applications/StatusFilter";
 
 export const metadata: Metadata = { title: "Job Applications · Job Tracker" };
