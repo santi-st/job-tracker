@@ -24,7 +24,7 @@ It's not for production, nor a polished portfolio in the sense of "impressing at
 
 ## How it's built
 
-Two services, separated on purpose to practice both stacks, all running under **Docker** (Docker is mandatory for this project, not optional: the whole environment comes up with Docker Compose, including the database).
+Separate services on purpose, to practice both backend stacks (FastAPI and Node) plus a Next.js frontend, all running under **Docker** (Docker is mandatory for this project, not optional: the whole environment comes up with Docker Compose, including the database and the reminders worker).
 
 Functional excuse: a **job search tracker** (dogfooding — I use it while I'm looking for work).
 
@@ -35,8 +35,8 @@ The application's main API.
 - **FastAPI** + **Pydantic** for models and validation.
 - **PostgreSQL** as the database (SQLAlchemy + Alembic for migrations), running as its own container in compose.
 - **JWT** for authentication (login, protected endpoints, expiration and basic permission handling).
-- Minimal entities: `User`, `JobApplication` (company, position, status, interview date), `Note` (notes from each conversation with a recruiter).
-- One **background task**: when creating or updating a `JobApplication` with an upcoming interview date, trigger a reminder. It's for practicing the difference between FastAPI's `BackgroundTasks` (short post-response tasks) and when something more robust would be needed (a Celery/RQ-style queue, which I already know from Django).
+- Entities: `User`, `JobApplication` (company, position, status), `Interview` (each scheduled interview of an application, with its own status), `Note` (notes from each conversation with a recruiter).
+- **Interview reminders**: a separate `worker` process (`app/worker.py`, its own compose service) finds upcoming `Interview`s and delivers the reminder to the notifier through a transactional outbox ([ADR 0004](docs/adr/0004-reminders-worker-at-least-once.md), [ADR 0005](docs/adr/0005-transactional-outbox.md)). The ADRs record when FastAPI's `BackgroundTasks` is enough and why this needed something more robust.
 - Tests (pytest) and a README on how to run it.
 - Automatic OpenAPI documentation.
 
@@ -58,7 +58,7 @@ The web interface (stage 5). React and TypeScript on the client are familiar; Ne
 
 ### Communication between services
 
-The FastAPI API sends a request to the Node service when something relevant happens. It's a good real example for thinking about and explaining when a direct call is enough and when a message queue (Redis, RabbitMQ) would be needed — keep adding to that discussion as the project grows, no need to settle it up front.
+The API writes events to an outbox table in the same transaction as the change, and the worker delivers them to the Node service over HTTP ([ADR 0001](docs/adr/0001-direct-http-api-to-notifier.md), [ADR 0005](docs/adr/0005-transactional-outbox.md)). It's a good real example for explaining when a direct call is enough and when a message queue (Redis, RabbitMQ) would be needed — keep adding to that discussion as the project grows.
 
 ### Docker
 

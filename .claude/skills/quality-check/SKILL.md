@@ -16,9 +16,10 @@ Look at what exists before assuming anything:
 ```bash
 ls api/ 2>/dev/null
 ls notifier/ 2>/dev/null
+ls frontend/ 2>/dev/null
 ```
 
-If either service doesn't exist yet or has no code of its own (beyond an empty scaffold), say so explicitly in the report and continue only with the one that has content.
+If any of the three services doesn't exist yet or has no code of its own (beyond an empty scaffold), say so explicitly in the report and continue only with the ones that have content.
 
 ## 2. `api/` (Python/FastAPI)
 
