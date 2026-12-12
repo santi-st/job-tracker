@@ -28,16 +28,22 @@ export function meansNotFound(response: Response): boolean {
 }
 
 /**
- * What to do when the API answered without data. A 401 means the token expired or was
- * tampered with: sign in again. Anything else is a real failure, for the nearest
- * error.tsx; it must NOT sign the User out.
+ * A 401 means the token expired or was tampered with: sign in again.
  *
  * The stale cookie stays until the next sign in replaces it: a page can't delete
  * cookies, only a Server Action or a Route Handler can.
  */
-export function failedResponse(response: Response, path: string): never {
+export function redirectIfSignedOut(response: Response): void {
   if (response.status === 401) {
     redirect("/sign-in");
   }
+}
+
+/**
+ * What a query does when the API answered without data: sign in again on a 401. Anything
+ * else is a real failure, for the nearest error.tsx; it must NOT sign the User out.
+ */
+export function failedResponse(response: Response, path: string): never {
+  redirectIfSignedOut(response);
   throw new Error(`The API answered ${response.status} to ${path}`);
 }

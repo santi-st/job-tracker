@@ -8,9 +8,9 @@ import type { ButtonHTMLAttributes, ComponentProps } from "react";
 // function can't travel from a Server Component to a Client Component as a prop, so the
 // handing over has to happen on this side. Server Components can still render both.
 
-type Variant = "primary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost";
 
-const MUI_VARIANT = { primary: "contained", ghost: "text" } as const;
+const MUI_VARIANT = { primary: "contained", secondary: "outlined", ghost: "text" } as const;
 
 // HTML's `color` is any string; MUI's is a palette name. Ours come from the theme.
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color"> & { variant?: Variant };

@@ -11,3 +11,6 @@ export const redirect = vi.fn((url: string) => {
 export const notFound = vi.fn(() => {
   throw new Error("notFound");
 });
+
+// bfcacheId is new on every visit to a page, except with the browser's back and forward.
+export const useRouter = vi.fn(() => ({ bfcacheId: "visit-1" }));

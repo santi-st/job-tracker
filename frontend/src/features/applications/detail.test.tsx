@@ -65,6 +65,15 @@ describe("ApplicationDetail", () => {
     expect(posting).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("links to its edit form", async () => {
+    await renderDetail();
+
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      "/applications/7/edit",
+    );
+  });
+
   it("has no posting link when there's no URL", async () => {
     vi.mocked(getApplication).mockResolvedValue({ ...ACME, jobUrl: null });
 

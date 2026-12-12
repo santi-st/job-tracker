@@ -20,3 +20,14 @@
 .select {
   flex: 1;
 }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+}
+
+.newLink {
+  margin-bottom: 24px;
+}

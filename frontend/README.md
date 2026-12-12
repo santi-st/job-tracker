@@ -34,12 +34,16 @@ The component that reads the session sits behind `<Suspense>` (with Cache Compon
 
 ## Pages
 
-| Route                   | What                                                                                                           | Wireframe |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------- |
-| `/`                     | Redirects to `/applications` (`next.config.ts`, before any rendering)                                          |           |
-| `/sign-in`, `/register` | Sign in and create an account                                                                                  | 1.1–1.3   |
-| `/applications`         | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states | 2.1–2.5   |
-| `/applications/[id]`    | One Job Application and its Interviews, read-only; not found for a missing, foreign or invalid id              | 3.1, D2   |
+| Route                     | What                                                                                                           | Wireframe |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | --------- |
+| `/`                       | Redirects to `/applications` (`next.config.ts`, before any rendering)                                          |           |
+| `/sign-in`, `/register`   | Sign in and create an account                                                                                  | 1.1–1.3   |
+| `/applications`           | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states | 2.1–2.5   |
+| `/applications/[id]`      | One Job Application and its Interviews, with a link to edit it; not found for a missing, foreign or invalid id | 3.1, D2   |
+| `/applications/new`       | Create a Job Application; errors show on their field                                                           | 4.1, 4.2  |
+| `/applications/[id]/edit` | Edit its company, position and URL (the status has its own rules, so its own screen)                           | 4.3       |
+
+Writes: a form's Server Action calls `features/<domain>/mutations.ts`. A failed write returns its errors to the form instead of throwing, so nothing typed is lost. A successful one calls `revalidatePath`, because the browser keeps the pages it already visited. For the same reason `ApplicationForm` has a `key`: without it, Edit would reopen with the old values.
 
 Errors: `app/applications/error.tsx` replaces the list when it can't load (2.5), keeping the top bar. An error in a **layout** skips its own segment's `error.tsx`, so the top bar's `UserMenu` catches API failures itself and only drops the greeting.
 
@@ -52,6 +56,17 @@ docker compose exec frontend npm run gen:api
 ```
 
 `lib/api/client.ts` uses it through `openapi-fetch`: a path, body or field the API doesn't have is a type error.
+
+## Types in your editor
+
+The editor reads `node_modules` and `.next/types` from your machine, but the container has its own copies. After adding a dependency or a page, the app works while the editor shows errors such as `Type '"/applications/new"' does not satisfy the constraint '"/"'`. Update your copies, from `frontend/`:
+
+```bash
+npm ci               # after a dependency changes
+npx next typegen     # after adding, moving or removing a page
+```
+
+If the errors stay, restart the editor's TypeScript server ("TypeScript: Restart TS Server" in VS Code).
 
 ## Checks
 

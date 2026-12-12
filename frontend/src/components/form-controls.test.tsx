@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Alert } from "./Alert";
 import { Button, LinkButton } from "./Button";
 import { Select } from "./Select";
+import { SelectField } from "./SelectField";
 import { TextField } from "./TextField";
 
 describe("TextField", () => {
@@ -27,6 +28,24 @@ describe("TextField", () => {
     const input = screen.getByLabelText("Email");
     expect(input).toBeRequired();
     expect(input).toHaveValue("ana@example.com");
+  });
+});
+
+describe("TextField with an error", () => {
+  it("is invalid and described by the error, which takes the hint's place", () => {
+    render(<TextField label="URL" name="url" hint="Starts with https://" error="enter a URL." />);
+
+    const input = screen.getByLabelText("URL");
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription("Error: enter a URL.");
+  });
+});
+
+describe("SelectField", () => {
+  it("is a select found by its label", () => {
+    render(<SelectField label="Status" name="status" options={[{ value: "a", label: "First" }]} />);
+
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("a");
   });
 });
 
