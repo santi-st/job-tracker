@@ -7,11 +7,11 @@ import { applicationStatusDisplay } from "@/lib/application-status";
 import type { ApplicationDetail } from "./queries";
 
 /**
- * The detail's summary panel (wireframe 3.1). Read-only for now: Change status, Edit and
- * Delete come with the forms.
+ * The detail's summary panel (wireframe 3.1). Change status and Delete are still to
+ * come.
  */
 export function ApplicationSummary({ application }: { application: ApplicationDetail }) {
-  const { company, status, jobUrl } = application;
+  const { id, company, status, jobUrl } = application;
   return (
     // No visible heading in the wireframe, so the region is named with aria-label.
     <Panel component="section" aria-label="Summary">
@@ -24,6 +24,9 @@ export function ApplicationSummary({ application }: { application: ApplicationDe
           Open job posting (new tab)
         </LinkButton>
       )}
+      <LinkButton href={`/applications/${id}/edit`} variant="secondary">
+        Edit
+      </LinkButton>
     </Panel>
   );
 }

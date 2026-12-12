@@ -1,6 +1,7 @@
 import "server-only";
 
 import { apiClient } from "@/lib/api/client";
+import { GENERIC_ERROR, UNREACHABLE_ERROR } from "@/lib/api/messages";
 
 /** Either what the call produced, or a message ready to show the User. */
 type Result<T> = (T & { error?: undefined }) | { error: string };
@@ -12,8 +13,6 @@ const MESSAGES: Record<string, string> = {
   email_already_registered: "That email already has an account. Sign in instead.",
   validation_error: "Check the email, and that the password has between 8 and 128 characters.",
 };
-const GENERIC = "Something went wrong. Try again.";
-const UNREACHABLE = "Can't reach the server. Try again in a moment.";
 
 function codeOf(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && "code" in error
@@ -32,11 +31,11 @@ async function call<T>(
   try {
     const { data, error } = await request();
     if (error !== undefined) {
-      return { error: MESSAGES[codeOf(error) ?? ""] ?? GENERIC };
+      return { error: MESSAGES[codeOf(error) ?? ""] ?? GENERIC_ERROR };
     }
     return { data: data as T };
   } catch {
-    return { error: UNREACHABLE };
+    return { error: UNREACHABLE_ERROR };
   }
 }
 

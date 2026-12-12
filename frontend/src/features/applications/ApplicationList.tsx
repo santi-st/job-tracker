@@ -32,7 +32,8 @@ export async function ApplicationList({ status }: Props) {
   );
 }
 
-// Wireframe 2.2. Its "New Job Application" button comes with the create form.
+// Wireframe 2.2. Its "New Job Application" button is the page's, always above the list: a
+// second one here would be the same link twice.
 function EmptyTracker() {
   return (
     <StatusMessage

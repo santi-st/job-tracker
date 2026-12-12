@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Text } from "@/components/Text";
 import { ApplicationList } from "@/features/applications/ApplicationList";
 import { ApplicationListSkeleton } from "@/features/applications/ApplicationListSkeleton";
+import { NewApplicationLink } from "@/features/applications/NewApplicationLink";
 import { parseStatusFilter } from "@/features/applications/url-params";
 import { StatusFilter } from "@/features/applications/StatusFilter";
 
@@ -18,6 +19,7 @@ export default function ApplicationsPage({ searchParams }: PageProps<"/applicati
   return (
     <>
       <Text variant="title">Job Applications</Text>
+      <NewApplicationLink />
       <Suspense fallback={<LoadingList />}>
         <FilteredList searchParams={searchParams} />
       </Suspense>
