@@ -92,11 +92,20 @@ class _StoredFields(BaseModel):
 
 class JobApplicationRead(_StoredFields):
     next_interview: InterviewRead | None
+    allowed_statuses: list[ApplicationStatus] = Field(
+        description="The Statuses it can change to now. Empty once it's closed."
+    )
 
     @classmethod
-    def build(cls, application: JobApplication, next_interview: Interview | None) -> Self:
+    def build(
+        cls,
+        application: JobApplication,
+        next_interview: Interview | None,
+        allowed_statuses: list[ApplicationStatus],
+    ) -> Self:
         stored = _StoredFields.model_validate(application).model_dump()
         return cls(
             **stored,
             next_interview=next_interview and InterviewRead.model_validate(next_interview),
+            allowed_statuses=allowed_statuses,
         )

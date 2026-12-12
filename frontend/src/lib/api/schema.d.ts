@@ -389,6 +389,11 @@ export interface components {
              */
             updated_at: string;
             next_interview: components["schemas"]["InterviewRead"] | null;
+            /**
+             * Allowed Statuses
+             * @description The Statuses it can change to now. Empty once it's closed.
+             */
+            allowed_statuses: components["schemas"]["ApplicationStatus"][];
         };
         /**
          * JobApplicationUpdate

@@ -4,6 +4,7 @@ from app.core.errors import domain_error_handler
 from app.models.job_application import ApplicationStatus as S
 from app.services.application_status import (
     ALLOWED_TRANSITIONS,
+    allowed_statuses,
     ensure_can_schedule_interview,
     ensure_valid_transition,
     is_final,
@@ -53,6 +54,21 @@ def test_rejects_invalid_transitions(current, new):
 def test_final_statuses_cannot_change(final, new):
     with pytest.raises(InvalidStatusTransitionError):
         ensure_valid_transition(final, new)
+
+
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [
+        (S.APPLIED, [S.INTERVIEWING, S.REJECTED, S.WITHDRAWN]),
+        (S.INTERVIEWING, [S.OFFER, S.REJECTED, S.WITHDRAWN]),
+        (S.OFFER, [S.ACCEPTED, S.REJECTED, S.WITHDRAWN]),
+        (S.ACCEPTED, []),
+        (S.REJECTED, []),
+        (S.WITHDRAWN, []),
+    ],
+)
+def test_allowed_statuses_come_in_lifecycle_order(current, expected):
+    assert allowed_statuses(current) == expected
 
 
 def test_error_message_names_both_statuses():

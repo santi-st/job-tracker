@@ -47,6 +47,31 @@ async def test_patch_updates_only_sent_fields(client):
     assert response.json()["company"] == "Acme"
 
 
+async def test_every_response_says_which_statuses_come_next(client):
+    headers = await register_and_login(client)
+    after_applied = ["interviewing", "rejected", "withdrawn"]
+
+    created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()
+    detail = (await client.get(f"/applications/{created['id']}", headers=headers)).json()
+    [listed] = (await client.get("/applications", headers=headers)).json()
+
+    assert created["allowed_statuses"] == after_applied
+    assert detail["allowed_statuses"] == after_applied
+    assert listed["allowed_statuses"] == after_applied
+
+
+async def test_patch_answers_with_the_options_of_the_new_status(client):
+    headers = await register_and_login(client)
+    created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()
+
+    response = await client.patch(
+        f"/applications/{created['id']}", json={"status": "withdrawn"}, headers=headers
+    )
+
+    # Nowhere left to go: it's closed.
+    assert response.json()["allowed_statuses"] == []
+
+
 async def test_patch_with_invalid_status_transition_returns_409(client):
     headers = await register_and_login(client)
     created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()

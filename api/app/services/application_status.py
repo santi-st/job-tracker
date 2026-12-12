@@ -33,6 +33,15 @@ def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) 
         raise InvalidStatusTransitionError(current, new)
 
 
+def allowed_statuses(current: ApplicationStatus) -> list[ApplicationStatus]:
+    """Where `current` can go, in lifecycle order; empty once it's final.
+
+    Clients show these options instead of keeping their own copy of the table. Ordered by
+    the enum because the table holds sets, whose order changes from one process to another.
+    """
+    return [status for status in ApplicationStatus if status in ALLOWED_TRANSITIONS[current]]
+
+
 def is_final(status: ApplicationStatus) -> bool:
     # Final = nowhere left to go. Derived from the table, so the list of final Statuses
     # isn't written twice.

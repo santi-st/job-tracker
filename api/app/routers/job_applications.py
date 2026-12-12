@@ -21,7 +21,9 @@ _NOT_FOUND = error_responses(JobApplicationNotFoundError)
 
 
 def _to_read(details: JobApplicationDetails) -> JobApplicationRead:
-    return JobApplicationRead.build(details.application, details.next_interview)
+    return JobApplicationRead.build(
+        details.application, details.next_interview, details.allowed_statuses
+    )
 
 
 @router.post("", response_model=JobApplicationRead, status_code=status.HTTP_201_CREATED)
