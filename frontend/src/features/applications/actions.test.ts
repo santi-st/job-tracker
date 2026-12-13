@@ -1,13 +1,15 @@
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { submitEdit, submitNew, submitStatus } from "./actions";
+import { submitDelete, submitEdit, submitNew, submitStatus } from "./actions";
 import { initialFormState } from "./form-state";
-import { changeStatus, createApplication, updateApplication } from "./mutations";
+import { changeStatus, createApplication, deleteApplication, updateApplication } from "./mutations";
 
 vi.mock("./mutations", () => ({
   changeStatus: vi.fn(),
   createApplication: vi.fn(),
+  deleteApplication: vi.fn(),
   updateApplication: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -78,6 +80,26 @@ describe("submitStatus", () => {
     vi.mocked(changeStatus).mockResolvedValue({ error: "No server.", fieldErrors: {} });
 
     expect(await submitStatus(7, null, form())).toBe("No server.");
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("submitDelete", () => {
+  it("deletes it and goes to the list, with no way back to the page that's gone", async () => {
+    vi.mocked(deleteApplication).mockResolvedValue(null);
+
+    await expect(submitDelete(7)).rejects.toThrow("redirect:/applications");
+
+    expect(deleteApplication).toHaveBeenCalledWith(7);
+    expect(revalidatePath).toHaveBeenCalledWith("/applications", "layout");
+    expect(redirect).toHaveBeenCalledWith("/applications", "replace");
+  });
+
+  it("stays, with the reason, when it wasn't deleted", async () => {
+    vi.mocked(deleteApplication).mockResolvedValue({ error: "No server.", fieldErrors: {} });
+
+    expect(await submitDelete(7)).toBe("No server.");
 
     expect(revalidatePath).not.toHaveBeenCalled();
   });

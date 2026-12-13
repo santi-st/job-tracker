@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { ApplicationFormState, ApplicationValues, SaveFailure } from "./form-state";
-import { changeStatus, createApplication, updateApplication } from "./mutations";
+import { changeStatus, createApplication, deleteApplication, updateApplication } from "./mutations";
 
 function readValues(form: FormData): ApplicationValues {
   const text = (name: string) => String(form.get(name) ?? "");
@@ -72,4 +72,15 @@ export async function submitStatus(
     refreshApplications();
   }
   return result.error;
+}
+
+/** Returns why it failed, or goes to the list. */
+export async function submitDelete(id: number): Promise<string | null> {
+  const failure = await deleteApplication(id);
+  if (failure) {
+    return failure.error;
+  }
+  refreshApplications();
+  // "replace" takes this page out of the browser's history: Back would find nothing there.
+  redirect("/applications", "replace");
 }

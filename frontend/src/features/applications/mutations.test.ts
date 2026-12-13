@@ -5,7 +5,7 @@ import { readSessionToken } from "@/features/auth/session";
 import { apiAnswers } from "../../../test/api";
 
 import type { ApplicationValues } from "./form-state";
-import { changeStatus, createApplication, updateApplication } from "./mutations";
+import { changeStatus, createApplication, deleteApplication, updateApplication } from "./mutations";
 
 vi.mock("@/features/auth/session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
@@ -145,5 +145,43 @@ describe("changeStatus", () => {
       fieldErrors: {},
       outdated: true,
     });
+  });
+});
+
+describe("deleteApplication", () => {
+  it("deletes that Job Application", async () => {
+    const fetch = apiAnswers(204);
+
+    expect(await deleteApplication(7)).toBeNull();
+
+    const request = fetch.mock.calls[0][0];
+    expect(request.method).toBe("DELETE");
+    expect(new URL(request.url).pathname).toBe("/applications/7");
+  });
+
+  it("is fine with one that was already deleted: that's what the User wanted", async () => {
+    apiAnswers(404, { code: "job_application_not_found", detail: "Job Application not found" });
+
+    expect(await deleteApplication(7)).toBeNull();
+  });
+
+  it("reports an API failure", async () => {
+    apiAnswers(500, { code: "internal_error", detail: "Internal server error" });
+
+    expect(await deleteApplication(7)).toMatchObject({ error: "Something went wrong. Try again." });
+  });
+
+  it("reports an unreachable API", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+
+    expect(await deleteApplication(7)).toMatchObject({
+      error: "Can't reach the server. Try again in a moment.",
+    });
+  });
+
+  it("sends an expired session to sign in", async () => {
+    apiAnswers(401, { code: "not_authenticated", detail: "Not authenticated" });
+
+    await expect(deleteApplication(7)).rejects.toThrow("redirect:/sign-in");
   });
 });

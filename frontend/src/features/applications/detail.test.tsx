@@ -10,7 +10,7 @@ import { getApplication, type ApplicationDetail as Detail } from "./queries";
 
 vi.mock("./queries", () => ({ getApplication: vi.fn() }));
 vi.mock("@/features/interviews/queries", () => ({ listInterviews: vi.fn() }));
-vi.mock("./actions", () => ({ submitStatus: vi.fn() }));
+vi.mock("./actions", () => ({ submitDelete: vi.fn(), submitStatus: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
 const ACME: Detail = {
@@ -76,7 +76,7 @@ describe("ApplicationDetail", () => {
     );
   });
 
-  it("can change the status while it's open, and not once it's closed (wireframe 3.2)", async () => {
+  it("once it's closed (wireframe 3.2) it can be deleted, but its status can't change", async () => {
     await renderDetail();
     expect(screen.getByRole("button", { name: "Change status" })).toBeInTheDocument();
     cleanup();
@@ -85,6 +85,7 @@ describe("ApplicationDetail", () => {
     await renderDetail();
 
     expect(screen.queryByRole("button", { name: "Change status" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
   it("has no posting link when there's no URL", async () => {
