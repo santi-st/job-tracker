@@ -49,7 +49,11 @@ async def test_patch_updates_only_sent_fields(client):
 
 async def test_every_response_says_which_statuses_come_next(client):
     headers = await register_and_login(client)
-    after_applied = ["interviewing", "rejected", "withdrawn"]
+    after_applied = [
+        {"status": "interviewing", "is_final": False},
+        {"status": "rejected", "is_final": True},
+        {"status": "withdrawn", "is_final": True},
+    ]
 
     created = (await client.post("/applications", json=NEW_APPLICATION, headers=headers)).json()
     detail = (await client.get(f"/applications/{created['id']}", headers=headers)).json()

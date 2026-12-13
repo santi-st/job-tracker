@@ -19,7 +19,7 @@ The stage a Job Application is in. It's a closed set: `applied`, `interviewing`,
 _Avoid_: phase, stage
 
 **Status transition**:
-A change of a Job Application's Status. From `applied` it can go to `interviewing`, `rejected` or `withdrawn`; from `interviewing`, to `offer`, `rejected` or `withdrawn`; from `offer`, to `accepted`, `rejected` or `withdrawn`. `accepted`, `rejected` and `withdrawn` are final. Keeping the same Status isn't a transition, and a Job Application can be created in any Status. The API lists the ones available now as `allowed_statuses`, so clients never copy these rules.
+A change of a Job Application's Status. From `applied` it can go to `interviewing`, `rejected` or `withdrawn`; from `interviewing`, to `offer`, `rejected` or `withdrawn`; from `offer`, to `accepted`, `rejected` or `withdrawn`. `accepted`, `rejected` and `withdrawn` are final. Keeping the same Status isn't a transition, and a Job Application can be created in any Status. The API lists the ones available now as `allowed_statuses`, saying which are final, so clients never copy these rules.
 
 **Interview** (`Interview`):
 A scheduled meeting within a Job Application, at a specific date and time. A Job Application accumulates several, and they make up its history. If it's rescheduled, it's still the same Interview with a different date.

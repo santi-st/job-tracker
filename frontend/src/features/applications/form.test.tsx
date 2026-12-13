@@ -135,6 +135,7 @@ describe("EditApplication", () => {
       position: "Dev",
       status: "offer",
       jobUrl: null,
+      statusOptions: [],
     });
 
     render(await EditApplication({ id: 7 }));

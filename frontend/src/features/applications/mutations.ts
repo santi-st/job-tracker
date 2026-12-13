@@ -50,6 +50,13 @@ function toFailure({ error, response }: Answer): SaveFailure {
   if (response.status === 404) {
     return failure("This Job Application doesn't exist anymore.");
   }
+  if (response.status === 409) {
+    // Another tab got there first, so this page offers options that no longer apply.
+    return {
+      ...failure("The status had already changed. This is the current one."),
+      outdated: true,
+    };
+  }
   if (response.status !== 422) {
     return failure(GENERIC_ERROR);
   }
@@ -99,6 +106,16 @@ export async function updateApplication(
     api.PATCH("/applications/{application_id}", {
       params: { path: { application_id: id } },
       body: toBody(values),
+    }),
+  );
+}
+
+export async function changeStatus(id: number, status: string): Promise<Saved | SaveFailure> {
+  const api = await authedApi();
+  return save(() =>
+    api.PATCH("/applications/{application_id}", {
+      params: { path: { application_id: id } },
+      body: { status: status as ApplicationStatus },
     }),
   );
 }

@@ -10,6 +10,7 @@ from app.schemas.job_application import (
     JobApplicationFilters,
     JobApplicationRead,
     JobApplicationUpdate,
+    StatusOptionRead,
 )
 from app.services.exceptions import InvalidStatusTransitionError, JobApplicationNotFoundError
 from app.services.job_application_service import JobApplicationDetails
@@ -21,9 +22,8 @@ _NOT_FOUND = error_responses(JobApplicationNotFoundError)
 
 
 def _to_read(details: JobApplicationDetails) -> JobApplicationRead:
-    return JobApplicationRead.build(
-        details.application, details.next_interview, details.allowed_statuses
-    )
+    options = [StatusOptionRead.model_validate(option) for option in details.allowed_statuses]
+    return JobApplicationRead.build(details.application, details.next_interview, options)
 
 
 @router.post("", response_model=JobApplicationRead, status_code=status.HTTP_201_CREATED)

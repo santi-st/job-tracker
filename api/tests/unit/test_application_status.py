@@ -68,7 +68,13 @@ def test_final_statuses_cannot_change(final, new):
     ],
 )
 def test_allowed_statuses_come_in_lifecycle_order(current, expected):
-    assert allowed_statuses(current) == expected
+    assert [option.status for option in allowed_statuses(current)] == expected
+
+
+def test_allowed_statuses_say_which_ones_are_final():
+    final = {option.status for option in allowed_statuses(S.INTERVIEWING) if option.is_final}
+
+    assert final == {S.REJECTED, S.WITHDRAWN}
 
 
 def test_error_message_names_both_statuses():

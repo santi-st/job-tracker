@@ -4,14 +4,15 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Text } from "@/components/Text";
 import { applicationStatusDisplay } from "@/lib/application-status";
 
+import { submitStatus } from "./actions";
+import { ChangeStatus } from "./ChangeStatus";
 import type { ApplicationDetail } from "./queries";
 
 /**
- * The detail's summary panel (wireframe 3.1). Change status and Delete are still to
- * come.
+ * The detail's summary panel (wireframe 3.1). Delete is still to come.
  */
 export function ApplicationSummary({ application }: { application: ApplicationDetail }) {
-  const { id, company, status, jobUrl } = application;
+  const { id, company, status, jobUrl, statusOptions } = application;
   return (
     // No visible heading in the wireframe, so the region is named with aria-label.
     <Panel component="section" aria-label="Summary">
@@ -24,6 +25,7 @@ export function ApplicationSummary({ application }: { application: ApplicationDe
           Open job posting (new tab)
         </LinkButton>
       )}
+      <ChangeStatus current={status} options={statusOptions} action={submitStatus.bind(null, id)} />
       <LinkButton href={`/applications/${id}/edit`} variant="secondary">
         Edit
       </LinkButton>

@@ -5,7 +5,7 @@ import { readSessionToken } from "@/features/auth/session";
 import { apiAnswers } from "../../../test/api";
 
 import type { ApplicationValues } from "./form-state";
-import { createApplication, updateApplication } from "./mutations";
+import { changeStatus, createApplication, updateApplication } from "./mutations";
 
 vi.mock("@/features/auth/session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
@@ -122,6 +122,28 @@ describe("updateApplication", () => {
 
     expect(await updateApplication(7, VALUES)).toMatchObject({
       error: "This Job Application doesn't exist anymore.",
+    });
+  });
+});
+
+describe("changeStatus", () => {
+  it("sends the status and nothing else", async () => {
+    const fetch = apiAnswers(200, { id: 7 });
+
+    expect(await changeStatus(7, "offer")).toEqual({ id: 7 });
+
+    const request = fetch.mock.calls[0][0];
+    expect(request.method).toBe("PATCH");
+    expect(await request.json()).toEqual({ status: "offer" });
+  });
+
+  it("says the page is outdated when the API doesn't allow that change anymore", async () => {
+    apiAnswers(409, { code: "invalid_status_transition", detail: "Can't go from x to y" });
+
+    expect(await changeStatus(7, "offer")).toEqual({
+      error: "The status had already changed. This is the current one.",
+      fieldErrors: {},
+      outdated: true,
     });
   });
 });

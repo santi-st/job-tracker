@@ -18,7 +18,12 @@ from app.schemas.job_application import (
     JobApplicationFilters,
     JobApplicationUpdate,
 )
-from app.services.application_status import allowed_statuses, ensure_valid_transition, is_final
+from app.services.application_status import (
+    StatusOption,
+    allowed_statuses,
+    ensure_valid_transition,
+    is_final,
+)
 from app.services.exceptions import JobApplicationNotFoundError
 from app.services.ports import Clock, EventPublisher, UnitOfWork
 
@@ -31,7 +36,7 @@ class JobApplicationDetails:
     next_interview: Interview | None
 
     @property
-    def allowed_statuses(self) -> list[ApplicationStatus]:
+    def allowed_statuses(self) -> list[StatusOption]:
         return allowed_statuses(self.application.status)
 
 
