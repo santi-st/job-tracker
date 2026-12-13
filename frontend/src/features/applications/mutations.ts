@@ -69,18 +69,28 @@ function toFailure({ error, response }: Answer): SaveFailure {
 }
 
 /**
- * Sends a write and returns the saved id, or why it failed. Unlike a query, a failure
- * doesn't throw: error.tsx would replace the form and lose what the User typed.
+ * Sends a write and returns the API's answer, or null if it can't be reached. Unlike a
+ * query, a failure doesn't throw: error.tsx would replace the form and lose what the User
+ * typed.
  */
-async function save(request: () => Promise<Answer>): Promise<Saved | SaveFailure> {
+async function send(request: () => Promise<Answer>): Promise<Answer | null> {
   let answer: Answer;
   try {
     answer = await request();
   } catch {
-    return failure(UNREACHABLE_ERROR);
+    return null;
   }
   // Outside the try: redirect() works by throwing, and the catch would swallow it.
   redirectIfSignedOut(answer.response);
+  return answer;
+}
+
+/** Sends a write and returns the saved id, or why it failed. */
+async function save(request: () => Promise<Answer>): Promise<Saved | SaveFailure> {
+  const answer = await send(request);
+  if (!answer) {
+    return failure(UNREACHABLE_ERROR);
+  }
   return answer.data ? { id: answer.data.id } : toFailure(answer);
 }
 
@@ -118,4 +128,18 @@ export async function changeStatus(id: number, status: string): Promise<Saved | 
       body: { status: status as ApplicationStatus },
     }),
   );
+}
+
+/** Returns why it wasn't deleted, or null when it's gone. */
+export async function deleteApplication(id: number): Promise<SaveFailure | null> {
+  const api = await authedApi();
+  const answer = await send(() =>
+    api.DELETE("/applications/{application_id}", { params: { path: { application_id: id } } }),
+  );
+  if (!answer) {
+    return failure(UNREACHABLE_ERROR);
+  }
+  // Already gone (another tab, a second click) is what the User wanted, not a failure.
+  const gone = answer.response.ok || answer.response.status === 404;
+  return gone ? null : toFailure(answer);
 }

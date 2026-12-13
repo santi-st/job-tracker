@@ -4,13 +4,12 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Text } from "@/components/Text";
 import { applicationStatusDisplay } from "@/lib/application-status";
 
-import { submitStatus } from "./actions";
+import { submitDelete, submitStatus } from "./actions";
 import { ChangeStatus } from "./ChangeStatus";
+import { DeleteApplication } from "./DeleteApplication";
 import type { ApplicationDetail } from "./queries";
 
-/**
- * The detail's summary panel (wireframe 3.1). Delete is still to come.
- */
+/** The detail's summary panel (wireframe 3.1). */
 export function ApplicationSummary({ application }: { application: ApplicationDetail }) {
   const { id, company, status, jobUrl, statusOptions } = application;
   return (
@@ -29,6 +28,7 @@ export function ApplicationSummary({ application }: { application: ApplicationDe
       <LinkButton href={`/applications/${id}/edit`} variant="secondary">
         Edit
       </LinkButton>
+      <DeleteApplication action={submitDelete.bind(null, id)} />
     </Panel>
   );
 }
