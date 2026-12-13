@@ -17,6 +17,10 @@ const ACME = {
   job_url: null,
   created_at: "2026-12-01T12:00:00Z",
   updated_at: "2026-12-01T12:00:00Z",
+  allowed_statuses: [
+    { status: "offer", is_final: false },
+    { status: "rejected", is_final: true },
+  ],
   next_interview: {
     id: 3,
     application_id: 7,
@@ -94,6 +98,10 @@ describe("getApplication", () => {
       position: "Senior Fullstack Engineer",
       status: "interviewing",
       jobUrl: "https://example.com/jobs/1",
+      statusOptions: [
+        { status: "offer", isFinal: false },
+        { status: "rejected", isFinal: true },
+      ],
     });
   });
 

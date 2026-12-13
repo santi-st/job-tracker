@@ -389,6 +389,11 @@ export interface components {
              */
             updated_at: string;
             next_interview: components["schemas"]["InterviewRead"] | null;
+            /**
+             * Allowed Statuses
+             * @description The Statuses it can change to now. Empty once it's closed.
+             */
+            allowed_statuses: components["schemas"]["StatusOptionRead"][];
         };
         /**
          * JobApplicationUpdate
@@ -447,6 +452,15 @@ export interface components {
         NoteUpdate: {
             /** Body */
             body?: string;
+        };
+        /** StatusOptionRead */
+        StatusOptionRead: {
+            status: components["schemas"]["ApplicationStatus"];
+            /**
+             * Is Final
+             * @description Whether the Status can't be changed again after it.
+             */
+            is_final: boolean;
         };
         /** Token */
         Token: {

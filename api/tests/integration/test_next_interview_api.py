@@ -64,6 +64,7 @@ async def test_detail_keeps_the_other_fields(api):
         "created_at",
         "updated_at",
         "next_interview",
+        "allowed_statuses",
     }
     assert body.items() <= created.items()
 

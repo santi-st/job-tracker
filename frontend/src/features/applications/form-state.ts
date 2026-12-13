@@ -10,7 +10,12 @@ export type ApplicationValues = {
 export type FieldErrors = Partial<Record<"company" | "position" | "jobUrl", string>>;
 
 /** Why it wasn't saved: a message about the whole form, about some fields, or both. */
-export type SaveFailure = { error: string | null; fieldErrors: FieldErrors };
+export type SaveFailure = {
+  error: string | null;
+  fieldErrors: FieldErrors;
+  /** The page shows something that changed since: it has to be loaded again. */
+  outdated?: boolean;
+};
 
 /** What an action returns to the form when it doesn't redirect. */
 export type ApplicationFormState = SaveFailure & {

@@ -1,5 +1,7 @@
 """Valid Status transitions of a Job Application (see CONTEXT.md)."""
 
+from dataclasses import dataclass
+
 from app.models.job_application import ApplicationStatus
 from app.services.exceptions import ApplicationClosedError, InvalidStatusTransitionError
 
@@ -22,6 +24,14 @@ ALLOWED_TRANSITIONS: dict[ApplicationStatus, frozenset[ApplicationStatus]] = {
 }
 
 
+@dataclass(frozen=True)
+class StatusOption:
+    """A Status a Job Application can change to, and whether there's no way back from it."""
+
+    status: ApplicationStatus
+    is_final: bool
+
+
 def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) -> None:
     """Raises InvalidStatusTransitionError if `current` can't go to `new`.
 
@@ -31,6 +41,19 @@ def ensure_valid_transition(current: ApplicationStatus, new: ApplicationStatus) 
     """
     if new not in ALLOWED_TRANSITIONS[current]:
         raise InvalidStatusTransitionError(current, new)
+
+
+def allowed_statuses(current: ApplicationStatus) -> list[StatusOption]:
+    """Where `current` can go, in lifecycle order; empty once it's final.
+
+    Clients show these options instead of keeping their own copy of the table. Ordered by
+    the enum because the table holds sets, whose order changes from one process to another.
+    """
+    return [
+        StatusOption(status, is_final(status))
+        for status in ApplicationStatus
+        if status in ALLOWED_TRANSITIONS[current]
+    ]
 
 
 def is_final(status: ApplicationStatus) -> bool:

@@ -18,17 +18,26 @@ from app.schemas.job_application import (
     JobApplicationFilters,
     JobApplicationUpdate,
 )
-from app.services.application_status import ensure_valid_transition, is_final
+from app.services.application_status import (
+    StatusOption,
+    allowed_statuses,
+    ensure_valid_transition,
+    is_final,
+)
 from app.services.exceptions import JobApplicationNotFoundError
 from app.services.ports import Clock, EventPublisher, UnitOfWork
 
 
 @dataclass(frozen=True)
 class JobApplicationDetails:
-    """A Job Application plus what is derived from its Interviews instead of stored."""
+    """A Job Application plus what is derived instead of stored."""
 
     application: JobApplication
     next_interview: Interview | None
+
+    @property
+    def allowed_statuses(self) -> list[StatusOption]:
+        return allowed_statuses(self.application.status)
 
 
 def build_application_created_event(

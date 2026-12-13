@@ -1,11 +1,15 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { submitEdit, submitNew } from "./actions";
+import { submitEdit, submitNew, submitStatus } from "./actions";
 import { initialFormState } from "./form-state";
-import { createApplication, updateApplication } from "./mutations";
+import { changeStatus, createApplication, updateApplication } from "./mutations";
 
-vi.mock("./mutations", () => ({ createApplication: vi.fn(), updateApplication: vi.fn() }));
+vi.mock("./mutations", () => ({
+  changeStatus: vi.fn(),
+  createApplication: vi.fn(),
+  updateApplication: vi.fn(),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
@@ -49,5 +53,32 @@ describe("submitEdit", () => {
     await expect(submitEdit(7, PREVIOUS, form())).rejects.toThrow("redirect:/applications/7");
 
     expect(updateApplication).toHaveBeenCalledWith(7, VALUES);
+  });
+});
+
+describe("submitStatus", () => {
+  it("saves the chosen status and refreshes the page it's on", async () => {
+    vi.mocked(changeStatus).mockResolvedValue({ id: 7 });
+
+    expect(await submitStatus(7, null, form())).toBeNull();
+
+    expect(changeStatus).toHaveBeenCalledWith(7, "offer");
+    expect(revalidatePath).toHaveBeenCalledWith("/applications", "layout");
+  });
+
+  it("refreshes an outdated page too, so it offers the right options", async () => {
+    vi.mocked(changeStatus).mockResolvedValue({ error: "Old.", fieldErrors: {}, outdated: true });
+
+    expect(await submitStatus(7, null, form())).toBe("Old.");
+
+    expect(revalidatePath).toHaveBeenCalled();
+  });
+
+  it("leaves the page alone on any other failure", async () => {
+    vi.mocked(changeStatus).mockResolvedValue({ error: "No server.", fieldErrors: {} });
+
+    expect(await submitStatus(7, null, form())).toBe("No server.");
+
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

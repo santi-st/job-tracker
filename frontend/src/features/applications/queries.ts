@@ -41,6 +41,9 @@ export async function listApplications(status?: ApplicationStatus): Promise<Appl
   return data.map(toSummary);
 }
 
+/** A status it can change to now. The API decides them, and which ones have no way back. */
+export type StatusOption = { status: ApplicationStatus; isFinal: boolean };
+
 /** What the detail's summary shows. */
 export type ApplicationDetail = {
   id: number;
@@ -48,6 +51,8 @@ export type ApplicationDetail = {
   position: string;
   status: ApplicationStatus;
   jobUrl: string | null;
+  /** Empty once it's closed. */
+  statusOptions: StatusOption[];
 };
 
 /**
@@ -65,6 +70,16 @@ export async function getApplication(id: number): Promise<ApplicationDetail | nu
   if (!data) {
     failedResponse(response, `/applications/${id}`);
   }
-  const { company, position, status, job_url } = data;
-  return { id: data.id, company, position, status, jobUrl: job_url };
+  const { company, position, status, job_url, allowed_statuses } = data;
+  return {
+    id: data.id,
+    company,
+    position,
+    status,
+    jobUrl: job_url,
+    statusOptions: allowed_statuses.map((option) => ({
+      status: option.status,
+      isFinal: option.is_final,
+    })),
+  };
 }

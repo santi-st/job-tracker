@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { getApplication, type ApplicationDetail as Detail } from "./queries";
 
 vi.mock("./queries", () => ({ getApplication: vi.fn() }));
 vi.mock("@/features/interviews/queries", () => ({ listInterviews: vi.fn() }));
+vi.mock("./actions", () => ({ submitStatus: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
 const ACME: Detail = {
@@ -18,6 +19,7 @@ const ACME: Detail = {
   position: "Senior Fullstack Engineer",
   status: "interviewing",
   jobUrl: "https://example.com/jobs/1",
+  statusOptions: [{ status: "offer", isFinal: false }],
 };
 const NOW = new Date("2026-12-11T12:00:00Z");
 const UPCOMING: InterviewItem = { id: 3, scheduledAt: "2026-12-12T18:00:00Z", status: "scheduled" };
@@ -72,6 +74,17 @@ describe("ApplicationDetail", () => {
       "href",
       "/applications/7/edit",
     );
+  });
+
+  it("can change the status while it's open, and not once it's closed (wireframe 3.2)", async () => {
+    await renderDetail();
+    expect(screen.getByRole("button", { name: "Change status" })).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(getApplication).mockResolvedValue({ ...ACME, status: "rejected", statusOptions: [] });
+    await renderDetail();
+
+    expect(screen.queryByRole("button", { name: "Change status" })).not.toBeInTheDocument();
   });
 
   it("has no posting link when there's no URL", async () => {

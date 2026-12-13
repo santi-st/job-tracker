@@ -1,6 +1,8 @@
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
+import { focusOnMount as focusRef } from "./focus-on-mount";
+
 // Our text styles, mapped to the theme's typography (built from the design tokens).
 const VARIANTS = {
   title: { variant: "h1", component: "h1" },
@@ -18,6 +20,8 @@ type Props = {
   strong?: boolean;
   /** For aria-labelledby: a section named by its heading. */
   id?: string;
+  /** Takes the focus when it appears. Only from a Client Component: the ref is a function. */
+  focusOnMount?: boolean;
   children: ReactNode;
 };
 
@@ -28,12 +32,14 @@ export function Text({
   muted = false,
   strong = false,
   id,
+  focusOnMount = false,
   children,
 }: Props) {
   const style = VARIANTS[variant];
   return (
     <Typography
       id={id}
+      {...(focusOnMount && { ref: focusRef, tabIndex: -1 })}
       variant={style.variant}
       component={component ?? style.component}
       sx={{ color: muted ? "text.secondary" : undefined, fontWeight: strong ? 600 : undefined }}
