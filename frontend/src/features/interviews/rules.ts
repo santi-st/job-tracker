@@ -11,3 +11,5 @@ export function awaitsOutcome(
 ): boolean {
   return interview.status === "scheduled" && new Date(interview.scheduledAt) <= now;
 }
+
+export const CLOSED_MESSAGE = "This Job Application is closed: interviews can't be scheduled.";

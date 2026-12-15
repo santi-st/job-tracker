@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { BackLink } from "@/components/BackLink";
-import { SkeletonCard } from "@/components/SkeletonCard";
+import { LoadingCard } from "@/components/LoadingCard";
 import { Text } from "@/components/Text";
 import { EditApplication } from "@/features/applications/EditApplication";
-import { parseApplicationId } from "@/features/applications/url-params";
+import { parseId } from "@/lib/parse-id";
 
 export const metadata: Metadata = { title: "Edit Job Application · Job Tracker" };
 
@@ -14,23 +14,15 @@ type Params = PageProps<"/applications/[id]/edit">["params"];
 
 export default function EditApplicationPage({ params }: PageProps<"/applications/[id]/edit">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<LoadingCard label="Loading Job Application" />}>
       <Edit params={params} />
     </Suspense>
   );
 }
 
-function Loading() {
-  return (
-    <div role="status" aria-label="Loading Job Application">
-      <SkeletonCard />
-    </div>
-  );
-}
-
 // The title waits too, so a missing Job Application never shows "Edit" first.
 async function Edit({ params }: { params: Params }) {
-  const id = parseApplicationId((await params).id);
+  const id = parseId((await params).id);
   if (id === undefined) {
     notFound();
   }

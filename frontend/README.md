@@ -34,20 +34,24 @@ The component that reads the session sits behind `<Suspense>` (with Cache Compon
 
 ## Pages
 
-| Route                     | What                                                                                                                                              | Wireframe         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `/`                       | Redirects to `/applications` (`next.config.ts`, before any rendering)                                                                             |                   |
-| `/sign-in`, `/register`   | Sign in and create an account                                                                                                                     | 1.1–1.3           |
-| `/applications`           | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states                                    | 2.1–2.5           |
-| `/applications/[id]`      | One Job Application and its Interviews; change its status or delete it in a dialog, or go edit it; not found for a missing, foreign or invalid id | 3.1, 3.3, 3.4, D2 |
-| `/applications/new`       | Create a Job Application; errors show on their field                                                                                              | 4.1, 4.2          |
-| `/applications/[id]/edit` | Edit its company, position and URL (the status has its own rules, so its own screen)                                                              | 4.3               |
+| Route                                              | What                                                                                                                                              | Wireframe   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `/`                                                | Redirects to `/applications` (`next.config.ts`, before any rendering)                                                                             |             |
+| `/sign-in`, `/register`                            | Sign in and create an account                                                                                                                     | 1.1–1.3     |
+| `/applications`                                    | The Job Applications, filterable by status (`?status=offer`), with loading, empty, no results and error states                                    | 2.1–2.5     |
+| `/applications/[id]`                               | One Job Application and its Interviews; change its status or delete it in a dialog, or go edit it; not found for a missing, foreign or invalid id | 3.1–3.4, D2 |
+| `/applications/new`                                | Create a Job Application; errors show on their field                                                                                              | 4.1, 4.2    |
+| `/applications/[id]/edit`                          | Edit its company, position and URL (the status has its own rules, so its own screen)                                                              | 4.3         |
+| `/applications/[id]/interviews/new`                | Schedule an Interview                                                                                                                             | 5.1         |
+| `/applications/[id]/interviews/[interviewId]/edit` | Reschedule an Interview                                                                                                                           | 5.2         |
 
 Writes: a form's Server Action calls `features/<domain>/mutations.ts`. A failed write returns its errors to the form instead of throwing, so nothing typed is lost. A successful one calls `revalidatePath`, because the browser keeps the pages it already visited. For the same reason `ApplicationForm` has a `key`: without it, Edit would reopen with the old values.
 
 The status options, and which ones are final, come from the API (`allowed_statuses`): the frontend keeps no copy of that rule. If the status changed in another tab, the API answers 409 and the dialog refreshes its options.
 
 Errors: `app/applications/error.tsx` replaces the list when it can't load (2.5), keeping the top bar. An error in a **layout** skips its own segment's `error.tsx`, so the top bar's `UserMenu` catches API failures itself and only drops the greeting.
+
+Interview dates: a form has no time zone, and the API stores an exact instant. `lib/local-time.ts` converts between the two on the server, with the User's zone (`TIME_ZONE`), so neither the browser's nor the container's clock matters. It uses `Temporal` through `temporal-polyfill`, until the container runs Node 26, which has it built in.
 
 ## API types
 

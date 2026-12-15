@@ -1,15 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useActionState } from "react";
+import { useActionState } from "react";
 
-import { Alert } from "@/components/Alert";
-import { Button, LinkButton } from "@/components/Button";
+import { FormShell } from "@/components/FormShell";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { APPLICATION_STATUSES, applicationStatusDisplay } from "@/lib/application-status";
 
-import styles from "./applications.module.css";
 import { initialFormState, type ApplicationFormState, type ApplicationValues } from "./form-state";
 
 type Props = {
@@ -44,14 +42,7 @@ export function ApplicationForm(props: Props) {
  * Wireframes 4.1–4.3. No `required` on the inputs: the
  * browser's own message would show up instead of ours, and the API validates anyway.
  */
-function Fields({
-  action,
-  initial,
-  submitLabel,
-  pendingLabel,
-  cancelHref,
-  withStatus = true,
-}: Props) {
+function Fields({ action, initial, withStatus = true, ...labels }: Props) {
   const [state, formAction, pending] = useActionState(action, initialFormState(initial));
   const { values, fieldErrors } = state;
   // In the order they're shown: the focus goes to the first one that's wrong.
@@ -63,52 +54,45 @@ function Fields({
     focusOnMount: name === firstInvalid,
   });
   return (
-    <form action={formAction} className={styles.form}>
-      {/* Hidden while sending, so a repeated error mounts again and is announced again. */}
-      {state.error && !pending && <Alert>{state.error}</Alert>}
-      {/* A new key per failed attempt builds the fields again: they start from what was
-          typed (React empties a form after its action) and the first wrong one is mounted,
-          so it takes the focus, with no useEffect. */}
-      <Fragment key={state.attempt}>
-        <TextField
-          label="Company (required)"
-          name="company"
-          autoComplete="organization"
-          defaultValue={values.company}
-          {...errorProps("company")}
+    <FormShell
+      action={formAction}
+      pending={pending}
+      error={state.error}
+      attempt={state.attempt}
+      {...labels}
+    >
+      <TextField
+        label="Company (required)"
+        name="company"
+        autoComplete="organization"
+        defaultValue={values.company}
+        {...errorProps("company")}
+      />
+      <TextField
+        label="Position (required)"
+        name="position"
+        autoComplete="off"
+        defaultValue={values.position}
+        {...errorProps("position")}
+      />
+      <TextField
+        label="Job posting URL (optional)"
+        name="job_url"
+        // The phone's URL keyboard, without type="url" and the browser's own validation.
+        inputMode="url"
+        autoComplete="off"
+        hint="Starts with http:// or https://"
+        defaultValue={values.jobUrl}
+        {...errorProps("jobUrl")}
+      />
+      {withStatus && (
+        <SelectField
+          label="Status"
+          name="status"
+          defaultValue={values.status}
+          options={STATUS_OPTIONS}
         />
-        <TextField
-          label="Position (required)"
-          name="position"
-          autoComplete="off"
-          defaultValue={values.position}
-          {...errorProps("position")}
-        />
-        <TextField
-          label="Job posting URL (optional)"
-          name="job_url"
-          // The phone's URL keyboard, without type="url" and the browser's own validation.
-          inputMode="url"
-          autoComplete="off"
-          hint="Starts with http:// or https://"
-          defaultValue={values.jobUrl}
-          {...errorProps("jobUrl")}
-        />
-        {withStatus && (
-          <SelectField
-            label="Status"
-            name="status"
-            defaultValue={values.status}
-            options={STATUS_OPTIONS}
-          />
-        )}
-      </Fragment>
-      <Button type="submit" disabled={pending}>
-        {pending ? pendingLabel : submitLabel}
-      </Button>
-      <LinkButton href={cancelHref} variant="secondary">
-        Cancel
-      </LinkButton>
-    </form>
+      )}
+    </FormShell>
   );
 }
