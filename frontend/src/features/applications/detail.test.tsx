@@ -20,7 +20,9 @@ const ACME: Detail = {
   status: "interviewing",
   jobUrl: "https://example.com/jobs/1",
   statusOptions: [{ status: "offer", isFinal: false }],
+  isClosed: false,
 };
+const CLOSED: Detail = { ...ACME, status: "rejected", statusOptions: [], isClosed: true };
 const NOW = new Date("2026-12-11T12:00:00Z");
 const UPCOMING: InterviewItem = { id: 3, scheduledAt: "2026-12-12T18:00:00Z", status: "scheduled" };
 const PAST: InterviewItem = { id: 2, scheduledAt: "2026-11-30T14:00:00Z", status: "scheduled" };
@@ -81,7 +83,7 @@ describe("ApplicationDetail", () => {
     expect(screen.getByRole("button", { name: "Change status" })).toBeInTheDocument();
     cleanup();
 
-    vi.mocked(getApplication).mockResolvedValue({ ...ACME, status: "rejected", statusOptions: [] });
+    vi.mocked(getApplication).mockResolvedValue(CLOSED);
     await renderDetail();
 
     expect(screen.queryByRole("button", { name: "Change status" })).not.toBeInTheDocument();
@@ -113,6 +115,37 @@ describe("ApplicationDetail", () => {
     const hints = screen.getAllByText("This date has passed. Did it take place?");
     expect(hints).toHaveLength(1);
     expect(hints[0].closest("li")).toHaveTextContent("Mon 30 Nov 2026");
+  });
+
+  it("can schedule another Interview, and reschedule the scheduled ones", async () => {
+    await renderDetail();
+
+    const interviews = within(screen.getByRole("region", { name: "Interviews" }));
+    expect(interviews.getByRole("link", { name: "Schedule interview" })).toHaveAttribute(
+      "href",
+      "/applications/7/interviews/new",
+    );
+    // Each link says which one: a list of links that all say "Reschedule" is no help.
+    const links = interviews.getAllByRole("link", { name: /^Reschedule/ });
+    expect(
+      links.map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")]),
+    ).toEqual([
+      ["Reschedule Sat 12 Dec 2026, 15:00", "/applications/7/interviews/3/edit"],
+      ["Reschedule Mon 30 Nov 2026, 11:00", "/applications/7/interviews/2/edit"],
+    ]);
+  });
+
+  it("only shows the history once it's closed, and says why (wireframe 3.2)", async () => {
+    vi.mocked(getApplication).mockResolvedValue(CLOSED);
+
+    await renderDetail();
+
+    const interviews = within(screen.getByRole("region", { name: "Interviews" }));
+    expect(
+      interviews.getByText("This Job Application is closed: interviews can't be scheduled."),
+    ).toBeInTheDocument();
+    expect(interviews.getAllByRole("listitem")).toHaveLength(3);
+    expect(interviews.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("says so when there are no Interviews yet", async () => {

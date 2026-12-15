@@ -28,7 +28,15 @@ export async function ApplicationDetail({ id }: { id: number }) {
       <Text variant="title">{application.position}</Text>
       <TwoColumns
         first={<ApplicationSummary application={application} />}
-        second={<InterviewList interviews={interviews} timeZone={displayTimeZone()} now={now} />}
+        second={
+          <InterviewList
+            applicationId={id}
+            interviews={interviews}
+            isClosed={application.isClosed}
+            timeZone={displayTimeZone()}
+            now={now}
+          />
+        }
       />
     </>
   );

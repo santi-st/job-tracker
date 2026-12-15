@@ -102,7 +102,14 @@ describe("getApplication", () => {
         { status: "offer", isFinal: false },
         { status: "rejected", isFinal: true },
       ],
+      isClosed: false,
     });
+  });
+
+  it("is closed when the API allows no other status", async () => {
+    apiAnswers(200, { ...ACME, status: "rejected", allowed_statuses: [] });
+
+    expect(await getApplication(7)).toMatchObject({ isClosed: true });
   });
 
   it("asks for that one Job Application", async () => {

@@ -51,8 +51,9 @@ export type ApplicationDetail = {
   position: string;
   status: ApplicationStatus;
   jobUrl: string | null;
-  /** Empty once it's closed. */
   statusOptions: StatusOption[];
+  /** In a final status: nothing else can happen to it. */
+  isClosed: boolean;
 };
 
 /**
@@ -81,5 +82,7 @@ export async function getApplication(id: number): Promise<ApplicationDetail | nu
       status: option.status,
       isFinal: option.is_final,
     })),
+    // The API says so by offering no status to change to: which ones are final is its rule.
+    isClosed: allowed_statuses.length === 0,
   };
 }

@@ -1,7 +1,10 @@
 import "server-only";
 
 import { authedApi, failedResponse, meansNotFound } from "@/features/auth/authed-api";
+import type { components } from "@/lib/api/schema";
 import type { InterviewStatus } from "@/lib/interview-status";
+
+import type { InterviewIds } from "./form-state";
 
 /** What the detail shows of an Interview. */
 export type InterviewItem = {
@@ -10,6 +13,12 @@ export type InterviewItem = {
   scheduledAt: string;
   status: InterviewStatus;
 };
+
+type InterviewRead = components["schemas"]["InterviewRead"];
+
+function toItem({ id, scheduled_at, status }: InterviewRead): InterviewItem {
+  return { id, scheduledAt: scheduled_at, status };
+}
 
 /**
  * A Job Application's Interviews, newest first (the API sends them oldest first; the
@@ -27,7 +36,24 @@ export async function listInterviews(applicationId: number): Promise<InterviewIt
   if (!data) {
     failedResponse(response, `/applications/${applicationId}/interviews`);
   }
-  return data
-    .map(({ id, scheduled_at, status }) => ({ id, scheduledAt: scheduled_at, status }))
-    .reverse();
+  return data.map(toItem).reverse();
+}
+
+/** One Interview, or null when it doesn't exist for this User in that Job Application. */
+export async function getInterview({
+  applicationId,
+  interviewId,
+}: InterviewIds): Promise<InterviewItem | null> {
+  const api = await authedApi();
+  const { data, response } = await api.GET(
+    "/applications/{application_id}/interviews/{interview_id}",
+    { params: { path: { application_id: applicationId, interview_id: interviewId } } },
+  );
+  if (meansNotFound(response)) {
+    return null;
+  }
+  if (!data) {
+    failedResponse(response, `/applications/${applicationId}/interviews/${interviewId}`);
+  }
+  return toItem(data);
 }

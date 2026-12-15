@@ -1,18 +1,23 @@
 import "server-only";
 
-import { authedApi, redirectIfSignedOut } from "@/features/auth/authed-api";
+import { authedApi, sendWrite } from "@/features/auth/authed-api";
 import { GENERIC_ERROR, UNREACHABLE_ERROR } from "@/lib/api/messages";
 import type { components } from "@/lib/api/schema";
 import type { ApplicationStatus } from "@/lib/application-status";
+import { failure } from "@/lib/form-state";
 
-import type { ApplicationValues, FieldErrors, SaveFailure } from "./form-state";
+import type {
+  ApplicationField,
+  ApplicationSaveFailure as SaveFailure,
+  ApplicationValues,
+} from "./form-state";
 
 type Saved = { id: number };
 type FieldError = components["schemas"]["FieldError"];
 type Answer = { data?: Saved; error?: unknown; response: Response };
 
 // The rules live in the API; this only words its answer. Keyed by the API's field name.
-const FIELDS: Record<string, { name: keyof FieldErrors; invalid: string; tooLong: string }> = {
+const FIELDS: Record<string, { name: ApplicationField; invalid: string; tooLong: string }> = {
   company: {
     name: "company",
     invalid: "enter the company name.",
@@ -30,8 +35,8 @@ const FIELDS: Record<string, { name: keyof FieldErrors; invalid: string; tooLong
   },
 };
 
-function toFieldErrors(errors: FieldError[]): FieldErrors {
-  const fieldErrors: FieldErrors = {};
+function toFieldErrors(errors: FieldError[]): SaveFailure["fieldErrors"] {
+  const fieldErrors: SaveFailure["fieldErrors"] = {};
   for (const { loc, type } of errors) {
     // loc is the path to the value: ["body", "company"].
     const field = FIELDS[String(loc.at(-1))];
@@ -40,10 +45,6 @@ function toFieldErrors(errors: FieldError[]): FieldErrors {
     }
   }
   return fieldErrors;
-}
-
-function failure(error: string): SaveFailure {
-  return { error, fieldErrors: {} };
 }
 
 function toFailure({ error, response }: Answer): SaveFailure {
@@ -68,26 +69,9 @@ function toFailure({ error, response }: Answer): SaveFailure {
     : failure(GENERIC_ERROR);
 }
 
-/**
- * Sends a write and returns the API's answer, or null if it can't be reached. Unlike a
- * query, a failure doesn't throw: error.tsx would replace the form and lose what the User
- * typed.
- */
-async function send(request: () => Promise<Answer>): Promise<Answer | null> {
-  let answer: Answer;
-  try {
-    answer = await request();
-  } catch {
-    return null;
-  }
-  // Outside the try: redirect() works by throwing, and the catch would swallow it.
-  redirectIfSignedOut(answer.response);
-  return answer;
-}
-
 /** Sends a write and returns the saved id, or why it failed. */
 async function save(request: () => Promise<Answer>): Promise<Saved | SaveFailure> {
-  const answer = await send(request);
+  const answer = await sendWrite(request);
   if (!answer) {
     return failure(UNREACHABLE_ERROR);
   }
@@ -133,7 +117,7 @@ export async function changeStatus(id: number, status: string): Promise<Saved | 
 /** Returns why it wasn't deleted, or null when it's gone. */
 export async function deleteApplication(id: number): Promise<SaveFailure | null> {
   const api = await authedApi();
-  const answer = await send(() =>
+  const answer = await sendWrite(() =>
     api.DELETE("/applications/{application_id}", { params: { path: { application_id: id } } }),
   );
   if (!answer) {

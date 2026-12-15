@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
 import { ApplicationDetail } from "@/features/applications/ApplicationDetail";
 import { ApplicationDetailSkeleton } from "@/features/applications/ApplicationDetailSkeleton";
-import { parseApplicationId } from "@/features/applications/url-params";
+import { parseId } from "@/lib/parse-id";
 
 export const metadata: Metadata = { title: "Job Application · Job Tracker" };
 
@@ -25,7 +25,7 @@ export default function ApplicationPage({ params }: PageProps<"/applications/[id
 }
 
 async function Detail({ params }: { params: Params }) {
-  const id = parseApplicationId((await params).id);
+  const id = parseId((await params).id);
   if (id === undefined) {
     notFound();
   }

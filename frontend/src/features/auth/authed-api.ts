@@ -47,3 +47,22 @@ export function failedResponse(response: Response, path: string): never {
   redirectIfSignedOut(response);
   throw new Error(`The API answered ${response.status} to ${path}`);
 }
+
+/**
+ * Sends a write and returns the API's answer, or null if it can't be reached. Unlike a
+ * query, a failure doesn't throw: error.tsx would replace the form and lose what the User
+ * typed.
+ */
+export async function sendWrite<Answer extends { response: Response }>(
+  request: () => Promise<Answer>,
+): Promise<Answer | null> {
+  let answer: Answer;
+  try {
+    answer = await request();
+  } catch {
+    return null;
+  }
+  // Outside the try: redirect() works by throwing, and the catch would swallow it.
+  redirectIfSignedOut(answer.response);
+  return answer;
+}

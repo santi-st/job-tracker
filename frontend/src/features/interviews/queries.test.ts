@@ -4,7 +4,7 @@ import { readSessionToken } from "@/features/auth/session";
 
 import { apiAnswers } from "../../../test/api";
 
-import { listInterviews } from "./queries";
+import { getInterview, listInterviews } from "./queries";
 
 vi.mock("@/features/auth/session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
@@ -59,6 +59,35 @@ describe("listInterviews", () => {
 
     await expect(listInterviews(7)).rejects.toThrow(
       "The API answered 500 to /applications/7/interviews",
+    );
+  });
+});
+
+describe("getInterview", () => {
+  const ids = { applicationId: 7, interviewId: 2 };
+
+  it("returns that Interview of that Job Application", async () => {
+    const fetch = apiAnswers(200, interview(2, "2026-12-10T18:00:00Z"));
+
+    expect(await getInterview(ids)).toEqual({
+      id: 2,
+      scheduledAt: "2026-12-10T18:00:00Z",
+      status: "scheduled",
+    });
+    expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe("/applications/7/interviews/2");
+  });
+
+  it("is null when it doesn't exist for this User", async () => {
+    apiAnswers(404, { code: "interview_not_found", detail: "Interview not found" });
+
+    expect(await getInterview(ids)).toBeNull();
+  });
+
+  it("lets error.tsx handle any other failure", async () => {
+    apiAnswers(500, { code: "internal_error", detail: "Internal server error" });
+
+    await expect(getInterview(ids)).rejects.toThrow(
+      "The API answered 500 to /applications/7/interviews/2",
     );
   });
 });

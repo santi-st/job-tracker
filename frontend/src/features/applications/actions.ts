@@ -1,10 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import type { ApplicationFormState, ApplicationValues, SaveFailure } from "./form-state";
+import type {
+  ApplicationFormState,
+  ApplicationSaveFailure as SaveFailure,
+  ApplicationValues,
+} from "./form-state";
 import { changeStatus, createApplication, deleteApplication, updateApplication } from "./mutations";
+import { refreshApplications } from "./refresh";
 
 function readValues(form: FormData): ApplicationValues {
   const text = (name: string) => String(form.get(name) ?? "");
@@ -14,12 +18,6 @@ function readValues(form: FormData): ApplicationValues {
     jobUrl: text("job_url"),
     status: text("status"),
   };
-}
-
-// The browser keeps pages it already visited. "layout" covers everything under
-// /applications: the list and the detail would otherwise show the old data.
-function refreshApplications(): void {
-  revalidatePath("/applications", "layout");
 }
 
 /** Back to the form with the errors, or on to the saved Job Application's detail. */
