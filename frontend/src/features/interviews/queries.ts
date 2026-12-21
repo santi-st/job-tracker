@@ -12,12 +12,22 @@ export type InterviewItem = {
   /** ISO date-time. */
   scheduledAt: string;
   status: InterviewStatus;
+  /** The statuses it can change to now, as the API says. */
+  statusOptions: InterviewStatus[];
+  canReschedule: boolean;
 };
 
-type InterviewRead = components["schemas"]["InterviewRead"];
+type InterviewRead = components["schemas"]["InterviewDetailsRead"];
 
-function toItem({ id, scheduled_at, status }: InterviewRead): InterviewItem {
-  return { id, scheduledAt: scheduled_at, status };
+function toItem(interview: InterviewRead): InterviewItem {
+  const { id, scheduled_at, status, allowed_statuses, can_reschedule } = interview;
+  return {
+    id,
+    scheduledAt: scheduled_at,
+    status,
+    statusOptions: allowed_statuses,
+    canReschedule: can_reschedule,
+  };
 }
 
 /**

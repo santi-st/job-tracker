@@ -1,10 +1,14 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { submitReschedule, submitSchedule } from "./actions";
-import { rescheduleInterview, scheduleInterview } from "./mutations";
+import { submitInterviewStatus, submitReschedule, submitSchedule } from "./actions";
+import { changeInterviewStatus, rescheduleInterview, scheduleInterview } from "./mutations";
 
-vi.mock("./mutations", () => ({ rescheduleInterview: vi.fn(), scheduleInterview: vi.fn() }));
+vi.mock("./mutations", () => ({
+  changeInterviewStatus: vi.fn(),
+  rescheduleInterview: vi.fn(),
+  scheduleInterview: vi.fn(),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
@@ -62,5 +66,43 @@ describe("submitReschedule", () => {
     );
 
     expect(rescheduleInterview).toHaveBeenCalledWith(ids, VALUES);
+  });
+});
+
+describe("submitInterviewStatus", () => {
+  const ids = { applicationId: 7, interviewId: 3 };
+  const pressed = (status: string) => {
+    const data = new FormData();
+    data.set("status", status);
+    return data;
+  };
+
+  it("saves the pressed status and refreshes the page it's on", async () => {
+    vi.mocked(changeInterviewStatus).mockResolvedValue(null);
+
+    expect(await submitInterviewStatus(ids, null, pressed("cancelled"))).toBeNull();
+
+    expect(changeInterviewStatus).toHaveBeenCalledWith(ids, "cancelled");
+    expect(revalidatePath).toHaveBeenCalledWith("/applications", "layout");
+  });
+
+  it("refreshes an outdated page too, so it shows how the interview is now", async () => {
+    vi.mocked(changeInterviewStatus).mockResolvedValue({
+      error: "Old.",
+      fieldErrors: {},
+      outdated: true,
+    });
+
+    expect(await submitInterviewStatus(ids, null, pressed("cancelled"))).toBe("Old.");
+
+    expect(revalidatePath).toHaveBeenCalled();
+  });
+
+  it("leaves the page alone on any other failure", async () => {
+    vi.mocked(changeInterviewStatus).mockResolvedValue({ error: "No server.", fieldErrors: {} });
+
+    expect(await submitInterviewStatus(ids, null, pressed("cancelled"))).toBe("No server.");
+
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

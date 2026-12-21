@@ -10,7 +10,7 @@ import type {
   InterviewSaveFailure,
   InterviewValues,
 } from "./form-state";
-import { rescheduleInterview, scheduleInterview } from "./mutations";
+import { changeInterviewStatus, rescheduleInterview, scheduleInterview } from "./mutations";
 
 function readValues(form: FormData): InterviewValues {
   return { date: String(form.get("date") ?? ""), time: String(form.get("time") ?? "") };
@@ -51,4 +51,17 @@ export async function submitReschedule(
 ): Promise<InterviewFormState> {
   const values = readValues(form);
   return finish(ids.applicationId, await rescheduleInterview(ids, values), values, previous);
+}
+
+/** Returns why it failed, or null. No redirect: the buttons are on the detail. */
+export async function submitInterviewStatus(
+  ids: InterviewIds,
+  _: string | null,
+  form: FormData,
+): Promise<string | null> {
+  const failure = await changeInterviewStatus(ids, String(form.get("status") ?? ""));
+  if (!failure || failure.outdated) {
+    refreshApplications();
+  }
+  return failure?.error ?? null;
 }

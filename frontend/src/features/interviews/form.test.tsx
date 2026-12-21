@@ -47,6 +47,8 @@ describe("RescheduleInterview", () => {
       id: 3,
       scheduledAt: "2026-12-11T01:30:00Z",
       status: "scheduled",
+      statusOptions: [],
+      canReschedule: true,
     });
 
     render(await RescheduleInterview(ids));

@@ -16,7 +16,10 @@ const interview = (id: number, scheduledAt: string, status = "scheduled") => ({
   status,
   created_at: "2026-11-01T12:00:00Z",
   updated_at: "2026-11-01T12:00:00Z",
+  allowed_statuses: status === "scheduled" ? ["completed", "cancelled"] : ["scheduled"],
+  can_reschedule: status === "scheduled",
 });
+const SCHEDULED_ACTIONS = { statusOptions: ["completed", "cancelled"], canReschedule: true };
 
 beforeEach(() => vi.mocked(readSessionToken).mockResolvedValue("jwt"));
 afterEach(() => vi.unstubAllGlobals());
@@ -29,8 +32,15 @@ describe("listInterviews", () => {
     ]);
 
     expect(await listInterviews(7)).toEqual([
-      { id: 2, scheduledAt: "2026-12-10T18:00:00Z", status: "scheduled" },
-      { id: 1, scheduledAt: "2026-11-20T13:00:00Z", status: "completed" },
+      { id: 2, scheduledAt: "2026-12-10T18:00:00Z", status: "scheduled", ...SCHEDULED_ACTIONS },
+      {
+        id: 1,
+        scheduledAt: "2026-11-20T13:00:00Z",
+        status: "completed",
+        // What it allows comes from the API, as it is.
+        statusOptions: ["scheduled"],
+        canReschedule: false,
+      },
     ]);
   });
 
@@ -73,6 +83,7 @@ describe("getInterview", () => {
       id: 2,
       scheduledAt: "2026-12-10T18:00:00Z",
       status: "scheduled",
+      ...SCHEDULED_ACTIONS,
     });
     expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe("/applications/7/interviews/2");
   });

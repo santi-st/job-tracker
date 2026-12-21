@@ -29,7 +29,7 @@ _Avoid_: meeting, call
 Adding an Interview to a Job Application that isn't in a final Status. If the Job Application was in `applied`, it moves to `interviewing`; cancelling the Interview later doesn't move it back. The date may be in the past, to record an Interview that already took place.
 
 **Interview status** (`InterviewStatus`):
-`scheduled`, `completed` or `cancelled`. A date in the past doesn't imply the Interview took place. From `scheduled` it can go to `completed` or `cancelled`, and both can go back to `scheduled`, but not turn into each other. Once the Job Application is in a final Status, an Interview can't go back to `scheduled`.
+`scheduled`, `completed` or `cancelled`. A date in the past doesn't imply the Interview took place. From `scheduled` it can go to `completed` or `cancelled`, and both can go back to `scheduled`, but not turn into each other. Once the Job Application is in a final Status, an Interview can't go back to `scheduled`. The API lists, on each Interview, the Statuses available now (`allowed_statuses`) and whether it can be rescheduled (`can_reschedule`), so clients never copy these rules.
 
 **Rescheduling** (an Interview):
 Changing its date. Only an Interview that is `scheduled` after the change can be rescheduled, and only while its Job Application isn't in a final Status. The same instant in another time zone isn't a new date.

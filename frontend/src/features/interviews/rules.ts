@@ -13,3 +13,15 @@ export function awaitsOutcome(
 }
 
 export const CLOSED_MESSAGE = "This Job Application is closed: interviews can't be scheduled.";
+
+/**
+ * The statuses to offer: what the API allows, except completing one whose date hasn't come.
+ * The API allows that too, but it can't have happened yet (wireframe 3.1).
+ */
+export function offeredStatuses(
+  interview: { scheduledAt: string; statusOptions: readonly InterviewStatus[] },
+  now: Date,
+): InterviewStatus[] {
+  const passed = new Date(interview.scheduledAt) <= now;
+  return interview.statusOptions.filter((status) => status !== "completed" || passed);
+}

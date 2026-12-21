@@ -10,6 +10,7 @@ import { getApplication, type ApplicationDetail as Detail } from "./queries";
 
 vi.mock("./queries", () => ({ getApplication: vi.fn() }));
 vi.mock("@/features/interviews/queries", () => ({ listInterviews: vi.fn() }));
+vi.mock("@/features/interviews/actions", () => ({ submitInterviewStatus: vi.fn() }));
 vi.mock("./actions", () => ({ submitDelete: vi.fn(), submitStatus: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
@@ -24,9 +25,20 @@ const ACME: Detail = {
 };
 const CLOSED: Detail = { ...ACME, status: "rejected", statusOptions: [], isClosed: true };
 const NOW = new Date("2026-12-11T12:00:00Z");
-const UPCOMING: InterviewItem = { id: 3, scheduledAt: "2026-12-12T18:00:00Z", status: "scheduled" };
-const PAST: InterviewItem = { id: 2, scheduledAt: "2026-11-30T14:00:00Z", status: "scheduled" };
-const DONE: InterviewItem = { id: 1, scheduledAt: "2026-11-20T13:00:00Z", status: "completed" };
+const SCHEDULED: Pick<InterviewItem, "status" | "statusOptions" | "canReschedule"> = {
+  status: "scheduled",
+  statusOptions: ["completed", "cancelled"],
+  canReschedule: true,
+};
+const UPCOMING: InterviewItem = { id: 3, scheduledAt: "2026-12-12T18:00:00Z", ...SCHEDULED };
+const PAST: InterviewItem = { id: 2, scheduledAt: "2026-11-30T14:00:00Z", ...SCHEDULED };
+const DONE: InterviewItem = {
+  id: 1,
+  scheduledAt: "2026-11-20T13:00:00Z",
+  status: "completed",
+  statusOptions: ["scheduled"],
+  canReschedule: false,
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -135,8 +147,25 @@ describe("ApplicationDetail", () => {
     ]);
   });
 
+  it("offers each Interview's actions, as the API allows them", async () => {
+    await renderDetail();
+
+    const [upcoming, past, done] = screen.getAllByRole("listitem");
+    // Buttons and links together, in the order they're shown.
+    const names = (item: HTMLElement) =>
+      [...item.querySelectorAll("a, button")].map((element) => element.textContent);
+    expect(names(upcoming)).toEqual(["Reschedule", "Cancel interview"]);
+    expect(names(past)).toEqual(["Mark as completed", "Reschedule", "Cancel interview"]);
+    expect(names(done)).toEqual(["Set back to scheduled"]);
+  });
+
   it("only shows the history once it's closed, and says why (wireframe 3.2)", async () => {
     vi.mocked(getApplication).mockResolvedValue(CLOSED);
+    // What the API answers for a closed one: nothing goes back to scheduled.
+    vi.mocked(listInterviews).mockResolvedValue([
+      { ...DONE, statusOptions: [] },
+      { ...PAST, statusOptions: ["completed", "cancelled"], canReschedule: false },
+    ]);
 
     await renderDetail();
 
@@ -144,8 +173,12 @@ describe("ApplicationDetail", () => {
     expect(
       interviews.getByText("This Job Application is closed: interviews can't be scheduled."),
     ).toBeInTheDocument();
-    expect(interviews.getAllByRole("listitem")).toHaveLength(3);
     expect(interviews.queryByRole("link")).not.toBeInTheDocument();
+    // A past one can still be marked: it may have happened before it was closed.
+    expect(interviews.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Mark as completed",
+      "Cancel interview",
+    ]);
   });
 
   it("says so when there are no Interviews yet", async () => {

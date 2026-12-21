@@ -1,12 +1,16 @@
 """Valid changes to an Interview (see CONTEXT.md). Pure rules: no database, no HTTP."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 from app.models.interview import InterviewStatus
 from app.models.job_application import ApplicationStatus
 from app.services.application_status import ensure_can_schedule_interview
-from app.services.exceptions import InterviewNotScheduledError, InvalidStatusTransitionError
+from app.services.exceptions import (
+    DomainError,
+    InterviewNotScheduledError,
+    InvalidStatusTransitionError,
+)
 
 ALLOWED_TRANSITIONS: dict[InterviewStatus, frozenset[InterviewStatus]] = {
     InterviewStatus.SCHEDULED: frozenset({InterviewStatus.COMPLETED, InterviewStatus.CANCELLED}),
@@ -49,3 +53,36 @@ def _ensure_can_reschedule(current: InterviewState, new: InterviewState) -> None
     rescheduled = new.scheduled_at != current.scheduled_at
     if rescheduled and new.status is not InterviewStatus.SCHEDULED:
         raise InterviewNotScheduledError(new.status)
+
+
+# What clients are told they can do, asked of ensure_can_update_interview itself: the rules
+# stay written once. Only whether the date changes matters to them, not which date it is.
+_ANY_DATE = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+def _accepts(application_status: ApplicationStatus, current: InterviewState, new: InterviewState):
+    try:
+        ensure_can_update_interview(application_status=application_status, current=current, new=new)
+    except DomainError:
+        return False
+    return True
+
+
+def allowed_interview_statuses(
+    application_status: ApplicationStatus, current: InterviewStatus
+) -> list[InterviewStatus]:
+    """The Statuses an Interview can change to now, in lifecycle order (the enum's)."""
+    state = InterviewState(current, _ANY_DATE)
+    return [
+        status
+        for status in InterviewStatus
+        if status is not current
+        and _accepts(application_status, state, state._replace(status=status))
+    ]
+
+
+def can_reschedule(application_status: ApplicationStatus, current: InterviewStatus) -> bool:
+    """Whether its date can change now, keeping its Status."""
+    state = InterviewState(current, _ANY_DATE)
+    later = state._replace(scheduled_at=_ANY_DATE + timedelta(days=1))
+    return _accepts(application_status, state, later)

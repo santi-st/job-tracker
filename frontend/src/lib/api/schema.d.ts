@@ -308,6 +308,42 @@ export interface components {
              */
             scheduled_at: string;
         };
+        /**
+         * InterviewDetailsRead
+         * @description An Interview as its own endpoints return it: with what it allows now.
+         */
+        InterviewDetailsRead: {
+            /** Id */
+            id: number;
+            /** Application Id */
+            application_id: number;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            status: components["schemas"]["InterviewStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Allowed Statuses
+             * @description The Statuses it can change to now. Clients offer these instead of keeping a copy of the rules.
+             */
+            allowed_statuses: components["schemas"]["InterviewStatus"][];
+            /**
+             * Can Reschedule
+             * @description Whether its date can change now.
+             */
+            can_reschedule: boolean;
+        };
         /** InterviewRead */
         InterviewRead: {
             /** Id */
@@ -899,7 +935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterviewRead"][];
+                    "application/json": components["schemas"]["InterviewDetailsRead"][];
                 };
             };
             /** @description Code: `not_authenticated` */
@@ -952,7 +988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterviewRead"];
+                    "application/json": components["schemas"]["InterviewDetailsRead"];
                 };
             };
             /** @description Code: `not_authenticated` */
@@ -1011,7 +1047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterviewRead"];
+                    "application/json": components["schemas"]["InterviewDetailsRead"];
                 };
             };
             /** @description Code: `not_authenticated` */
@@ -1065,7 +1101,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterviewRead"];
+                    "application/json": components["schemas"]["InterviewDetailsRead"];
                 };
             };
             /** @description Code: `not_authenticated` */

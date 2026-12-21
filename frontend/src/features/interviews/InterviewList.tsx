@@ -6,8 +6,10 @@ import { Text } from "@/components/Text";
 import { formatDateTime } from "@/lib/dates";
 import { interviewStatusDisplay } from "@/lib/interview-status";
 
+import { submitInterviewStatus } from "./actions";
+import { InterviewActions } from "./InterviewActions";
 import type { InterviewItem } from "./queries";
-import { awaitsOutcome, CLOSED_MESSAGE } from "./rules";
+import { awaitsOutcome, CLOSED_MESSAGE, offeredStatuses } from "./rules";
 
 type Props = {
   applicationId: number;
@@ -20,8 +22,8 @@ type Props = {
 
 /**
  * A Job Application's Interviews (wireframe 3.1). A Server Component: dates are formatted
- * and compared with `now` on the server only (see lib/dates.ts). Changing an Interview's
- * status is still to come.
+ * and compared with `now` on the server only (see lib/dates.ts). What each Interview
+ * allows comes from the API.
  */
 export function InterviewList({ interviews, ...context }: Props) {
   const { applicationId, isClosed } = context;
@@ -57,7 +59,6 @@ export function InterviewList({ interviews, ...context }: Props) {
 function InterviewCard({
   applicationId,
   interview,
-  isClosed,
   timeZone,
   now,
 }: Omit<Props, "interviews"> & { interview: InterviewItem }) {
@@ -74,16 +75,17 @@ function InterviewCard({
           This date has passed. Did it take place?
         </Text>
       )}
-      {!isClosed && interview.status === "scheduled" && (
-        <LinkButton
-          href={`/applications/${applicationId}/interviews/${interview.id}/edit`}
-          variant="secondary"
-          // Which one, for a screen reader's list of links.
-          aria-label={`Reschedule ${date}`}
-        >
-          Reschedule
-        </LinkButton>
-      )}
+      <InterviewActions
+        date={date}
+        current={interview.status}
+        options={offeredStatuses(interview, now)}
+        rescheduleHref={
+          interview.canReschedule
+            ? `/applications/${applicationId}/interviews/${interview.id}/edit`
+            : null
+        }
+        action={submitInterviewStatus.bind(null, { applicationId, interviewId: interview.id })}
+      />
     </Panel>
   );
 }
