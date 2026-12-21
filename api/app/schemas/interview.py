@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.models.interview import InterviewStatus
 from app.schemas.patch import not_sent
@@ -44,3 +44,20 @@ class InterviewRead(BaseModel):
     status: InterviewStatus
     created_at: datetime
     updated_at: datetime
+
+
+class InterviewDetailsRead(InterviewRead):
+    """An Interview as its own endpoints return it: with what it allows now."""
+
+    allowed_statuses: list[InterviewStatus] = Field(
+        description="The Statuses it can change to now. Clients offer these instead of "
+        "keeping a copy of the rules."
+    )
+    can_reschedule: bool = Field(description="Whether its date can change now.")
+
+    @classmethod
+    def build(
+        cls, interview: object, allowed_statuses: list[InterviewStatus], can_reschedule: bool
+    ) -> Self:
+        stored = InterviewRead.model_validate(interview).model_dump()
+        return cls(**stored, allowed_statuses=allowed_statuses, can_reschedule=can_reschedule)

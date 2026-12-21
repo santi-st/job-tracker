@@ -104,10 +104,10 @@ def call_names(calls: Mock) -> list[str]:
 
 
 async def test_create_saves_the_interview_in_its_application(service, interviews):
-    interview = await service.create(OWNER, APPLICATION_ID, NEW_INTERVIEW)
+    result = await service.create(OWNER, APPLICATION_ID, NEW_INTERVIEW)
 
     interviews.create.assert_awaited_once_with(application_id=APPLICATION_ID, scheduled_at=DATE)
-    assert interview is interviews.create.return_value
+    assert result.interview is interviews.create.return_value
 
 
 async def test_first_interview_locks_saves_and_publishes_in_one_commit(service, application, calls):
@@ -207,7 +207,8 @@ async def test_update_applies_only_the_fields_sent(service, interviews, changes)
     result = await service.update(OWNER, APPLICATION_ID, INTERVIEW_ID, InterviewUpdate(**changes))
 
     interviews.update.assert_awaited_once_with(interviews.get_for_owner.return_value, changes)
-    assert result is interviews.update.return_value
+    assert result.interview is interviews.update.return_value
+    assert result.application_status is ApplicationStatus.INTERVIEWING
 
 
 async def test_update_judges_date_and_status_together(service, interviews):
@@ -290,10 +291,12 @@ async def test_update_raises_not_found_for_an_interview_outside_the_application(
 
 
 async def test_get_returns_the_interview_without_locking_or_committing(service, interviews, calls):
-    interview = await service.get(OWNER, APPLICATION_ID, INTERVIEW_ID)
+    result = await service.get(OWNER, APPLICATION_ID, INTERVIEW_ID)
 
-    assert interview is interviews.get_for_owner.return_value
-    assert call_names(calls) == ["interviews.get_for_owner"]
+    assert result.interview is interviews.get_for_owner.return_value
+    # Its Job Application too: what the Interview allows depends on its Status.
+    assert result.application_status is ApplicationStatus.INTERVIEWING
+    assert call_names(calls) == ["interviews.get_for_owner", "applications.get_for_owner"]
 
 
 @MISSING
@@ -313,7 +316,8 @@ async def test_list_returns_the_interviews_of_the_application(service, interview
 
     result = await service.list_for_application(OWNER, APPLICATION_ID)
 
-    assert result == interviews.list_for_application.return_value
+    assert [item.interview for item in result] == interviews.list_for_application.return_value
+    assert result[0].application_status is ApplicationStatus.INTERVIEWING
     interviews.list_for_application.assert_awaited_once_with(APPLICATION_ID, OWNER.id)
 
 

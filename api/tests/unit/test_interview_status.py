@@ -13,6 +13,8 @@ from app.services.exceptions import (
 from app.services.interview_status import (
     ALLOWED_TRANSITIONS,
     InterviewState,
+    allowed_interview_statuses,
+    can_reschedule,
     ensure_can_update_interview,
 )
 
@@ -144,3 +146,37 @@ async def test_not_scheduled_is_a_conflict():
 
 def test_every_status_has_an_entry():
     assert set(ALLOWED_TRANSITIONS) == set(I)
+
+
+# --- What clients are told they can do. Written by hand, not derived from the rules. ---
+
+
+@pytest.mark.parametrize(
+    ("application", "current", "expected"),
+    [
+        (A.INTERVIEWING, I.SCHEDULED, [I.COMPLETED, I.CANCELLED]),
+        (A.INTERVIEWING, I.COMPLETED, [I.SCHEDULED]),
+        (A.INTERVIEWING, I.CANCELLED, [I.SCHEDULED]),
+        # Closed: it can still be completed or cancelled, never scheduled again.
+        (A.REJECTED, I.SCHEDULED, [I.COMPLETED, I.CANCELLED]),
+        (A.REJECTED, I.COMPLETED, []),
+        (A.REJECTED, I.CANCELLED, []),
+    ],
+)
+def test_allowed_statuses_in_lifecycle_order(application, current, expected):
+    assert allowed_interview_statuses(application, current) == expected
+
+
+@pytest.mark.parametrize(
+    ("application", "current", "expected"),
+    [
+        (A.INTERVIEWING, I.SCHEDULED, True),
+        (A.INTERVIEWING, I.COMPLETED, False),
+        (A.INTERVIEWING, I.CANCELLED, False),
+        (A.REJECTED, I.SCHEDULED, False),
+    ],
+)
+def test_only_a_scheduled_interview_of_an_open_application_can_be_rescheduled(
+    application, current, expected
+):
+    assert can_reschedule(application, current) is expected

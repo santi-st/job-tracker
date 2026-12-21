@@ -271,11 +271,11 @@ async def test_scheduling_saves_nothing_if_it_fails_before_the_commit(sessions, 
 async def test_updated_interview_is_visible_to_other_connections(sessions, application):
     async with sessions() as session:
         service = make_interview_service(session)
-        interview = await service.create(application.owner, application.id, NEW_INTERVIEW)
+        created = await service.create(application.owner, application.id, NEW_INTERVIEW)
         await service.update(
             application.owner,
             application.id,
-            interview.id,
+            created.interview.id,
             InterviewUpdate(status=InterviewStatus.COMPLETED),
         )
 
@@ -331,7 +331,7 @@ async def test_concurrent_first_interviews_announce_the_status_change_once(sessi
             ),
         )
 
-    assert [type(result) for result in results] == [Interview, Interview]
+    assert [type(result.interview) for result in results] == [Interview, Interview]
     assert len(publisher.events) == 1
 
 
@@ -340,9 +340,11 @@ async def test_concurrent_interview_changes_are_validated_one_after_the_other(
 ):
     # Both start from `scheduled`. Whoever arrives second must see `completed`.
     async with sessions() as setup:
-        interview = await make_interview_service(setup).create(
-            application.owner, application.id, NEW_INTERVIEW
-        )
+        interview = (
+            await make_interview_service(setup).create(
+                application.owner, application.id, NEW_INTERVIEW
+            )
+        ).interview
 
     def change_to(status):
         return (

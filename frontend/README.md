@@ -47,7 +47,7 @@ The component that reads the session sits behind `<Suspense>` (with Cache Compon
 
 Writes: a form's Server Action calls `features/<domain>/mutations.ts`. A failed write returns its errors to the form instead of throwing, so nothing typed is lost. A successful one calls `revalidatePath`, because the browser keeps the pages it already visited. For the same reason `ApplicationForm` has a `key`: without it, Edit would reopen with the old values.
 
-The status options, and which ones are final, come from the API (`allowed_statuses`): the frontend keeps no copy of that rule. If the status changed in another tab, the API answers 409 and the dialog refreshes its options.
+The status options, and which ones are final, come from the API (`allowed_statuses`): the frontend keeps no copy of that rule. If the status changed in another tab, the API answers 409 and the dialog refreshes its options. Interviews work the same way: each one comes with its `allowed_statuses` and `can_reschedule`, and the detail shows only those actions. The screen adds one choice of its own: it offers "Mark as completed" only once the date has passed.
 
 Errors: `app/applications/error.tsx` replaces the list when it can't load (2.5), keeping the top bar. An error in a **layout** skips its own segment's `error.tsx`, so the top bar's `UserMenu` catches API failures itself and only drops the greeting.
 

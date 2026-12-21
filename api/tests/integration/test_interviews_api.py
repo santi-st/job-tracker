@@ -57,6 +57,8 @@ async def test_create_returns_the_scheduled_interview(application, schedule):
         "status",
         "created_at",
         "updated_at",
+        "allowed_statuses",
+        "can_reschedule",
     }
     assert body["application_id"] == int(application.rsplit("/", 1)[1])
     assert (body["scheduled_at"], body["status"]) == (DATE, "scheduled")
@@ -120,6 +122,21 @@ async def test_patch_updates_only_sent_fields(client, headers, interview):
     assert response.status_code == 200
     body = response.json()
     assert (body["status"], body["scheduled_at"]) == ("completed", DATE)
+
+
+async def test_each_interview_says_what_it_allows(client, headers, application, interview):
+    actions = ("allowed_statuses", "can_reschedule")
+    scheduled = (await client.get(interview, headers=headers)).json()
+    completed = (
+        await client.patch(interview, json={"status": "completed"}, headers=headers)
+    ).json()
+    await client.patch(application, json={"status": "rejected"}, headers=headers)
+    [closed] = (await client.get(f"{application}/interviews", headers=headers)).json()
+
+    assert [scheduled[key] for key in actions] == [["completed", "cancelled"], True]
+    assert [completed[key] for key in actions] == [["scheduled"], False]
+    # A closed Job Application never schedules again.
+    assert [closed[key] for key in actions] == [[], False]
 
 
 async def test_patch_that_breaks_a_rule_returns_409(client, headers, interview):

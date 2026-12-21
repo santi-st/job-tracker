@@ -4,7 +4,7 @@ import { readSessionToken } from "@/features/auth/session";
 
 import { apiAnswers } from "../../../test/api";
 
-import { rescheduleInterview, scheduleInterview } from "./mutations";
+import { changeInterviewStatus, rescheduleInterview, scheduleInterview } from "./mutations";
 
 vi.mock("@/features/auth/session", () => ({ readSessionToken: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
@@ -19,6 +19,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+
+/** That it sent a PATCH to interview 3 of Job Application 7, with this body only. */
+async function expectPatchOfInterview3(fetch: ReturnType<typeof apiAnswers>, body: unknown) {
+  const request = fetch.mock.calls[0][0];
+  expect(request.method).toBe("PATCH");
+  expect(new URL(request.url).pathname).toBe("/applications/7/interviews/3");
+  expect(await request.json()).toEqual(body);
+}
 
 describe("scheduleInterview", () => {
   it("sends the exact instant, reading the form in the User's time zone", async () => {
@@ -88,10 +96,7 @@ describe("rescheduleInterview", () => {
 
     expect(await rescheduleInterview({ applicationId: 7, interviewId: 3 }, VALUES)).toBeNull();
 
-    const request = fetch.mock.calls[0][0];
-    expect(request.method).toBe("PATCH");
-    expect(new URL(request.url).pathname).toBe("/applications/7/interviews/3");
-    expect(await request.json()).toEqual({ scheduled_at: "2026-12-10T18:00:00Z" });
+    await expectPatchOfInterview3(fetch, { scheduled_at: "2026-12-10T18:00:00Z" });
   });
 
   it.each([
@@ -104,6 +109,36 @@ describe("rescheduleInterview", () => {
     expect(await rescheduleInterview({ applicationId: 7, interviewId: 3 }, VALUES)).toMatchObject({
       error,
       outdated: true,
+    });
+  });
+});
+
+describe("changeInterviewStatus", () => {
+  const ids = { applicationId: 7, interviewId: 3 };
+
+  it("sends the status and nothing else", async () => {
+    const fetch = apiAnswers(200, { id: 3 });
+
+    expect(await changeInterviewStatus(ids, "completed")).toBeNull();
+
+    await expectPatchOfInterview3(fetch, { status: "completed" });
+  });
+
+  it("says the page is outdated when the status had already changed", async () => {
+    apiAnswers(409, { code: "invalid_status_transition", detail: "for developers" });
+
+    expect(await changeInterviewStatus(ids, "completed")).toEqual({
+      error: "The interview had already changed. This is how it is now.",
+      fieldErrors: {},
+      outdated: true,
+    });
+  });
+
+  it("reports an unreachable API", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+
+    expect(await changeInterviewStatus(ids, "completed")).toMatchObject({
+      error: "Can't reach the server. Try again in a moment.",
     });
   });
 });
