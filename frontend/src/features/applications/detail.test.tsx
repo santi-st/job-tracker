@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listInterviews, type InterviewItem } from "@/features/interviews/queries";
+import { listNotes } from "@/features/notes/queries";
 
 import { ApplicationDetail } from "./ApplicationDetail";
 import { ApplicationDetailSkeleton } from "./ApplicationDetailSkeleton";
@@ -11,6 +12,12 @@ import { getApplication, type ApplicationDetail as Detail } from "./queries";
 vi.mock("./queries", () => ({ getApplication: vi.fn() }));
 vi.mock("@/features/interviews/queries", () => ({ listInterviews: vi.fn() }));
 vi.mock("@/features/interviews/actions", () => ({ submitInterviewStatus: vi.fn() }));
+vi.mock("@/features/notes/queries", () => ({ listNotes: vi.fn() }));
+vi.mock("@/features/notes/actions", () => ({
+  submitDeleteNote: vi.fn(),
+  submitEditNote: vi.fn(),
+  submitNewNote: vi.fn(),
+}));
 vi.mock("./actions", () => ({ submitDelete: vi.fn(), submitStatus: vi.fn() }));
 vi.mock("next/navigation", () => import("../../../test/next-navigation"));
 
@@ -46,6 +53,7 @@ beforeEach(() => {
   vi.stubEnv("TIME_ZONE", "America/Argentina/Buenos_Aires");
   vi.mocked(getApplication).mockResolvedValue(ACME);
   vi.mocked(listInterviews).mockResolvedValue([UPCOMING, PAST, DONE]);
+  vi.mocked(listNotes).mockResolvedValue([]);
 });
 
 // An async Server Component: awaiting it gives the JSX it renders.
@@ -65,11 +73,12 @@ describe("ApplicationDetail", () => {
     expect(within(summary).getByText("Interviewing")).toBeInTheDocument();
   });
 
-  it("asks for the Job Application and its Interviews at the same time", async () => {
+  it("asks for the Job Application, its Interviews and its Notes at the same time", async () => {
     await renderDetail();
 
     expect(getApplication).toHaveBeenCalledWith(7);
     expect(listInterviews).toHaveBeenCalledWith(7);
+    expect(listNotes).toHaveBeenCalledWith(7);
   });
 
   it("opens the job posting in a new tab, and says so", async () => {
@@ -192,11 +201,23 @@ describe("ApplicationDetail", () => {
   it.each([
     ["the Job Application", () => vi.mocked(getApplication).mockResolvedValue(null)],
     ["its Interviews", () => vi.mocked(listInterviews).mockResolvedValue(null)],
+    ["its Notes", () => vi.mocked(listNotes).mockResolvedValue(null)],
   ])("is not found when the API doesn't find %s", async (_, arrange) => {
     arrange();
 
     await expect(renderDetail()).rejects.toThrow("notFound");
     expect(notFound).toHaveBeenCalled();
+  });
+});
+
+describe("ApplicationDetail's Notes", () => {
+  it("can be added to a closed Job Application: that's when the feedback arrives", async () => {
+    vi.mocked(getApplication).mockResolvedValue(CLOSED);
+
+    await renderDetail();
+
+    const notes = within(screen.getByRole("region", { name: "Notes" }));
+    expect(notes.getByRole("button", { name: "Add note" })).toBeEnabled();
   });
 });
 

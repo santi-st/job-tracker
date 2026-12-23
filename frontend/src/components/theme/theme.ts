@@ -46,6 +46,8 @@ export const theme = createTheme({
       styleOverrides: {
         root: { minHeight: touchTarget, backgroundColor: colors.surface },
         input: { paddingBlock: 12, paddingInline: 12, height: px(text.body.line) },
+        // A <textarea> has its own padding and grows with its text.
+        multiline: { padding: 0, "& textarea": { height: "auto" } },
         notchedOutline: { borderColor: colors.border },
       },
     },

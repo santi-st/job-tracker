@@ -122,6 +122,36 @@ const interviews = (desktop = false) => [
   interview("Fri 20 Nov 2026, 10:00", "Completed", ["Set back to scheduled"], { desktop }),
 ];
 
+const NOTE = {
+  date: "Thu 10 Dec 2026, 11:15",
+  body: "First call with the recruiter. Remote, four-person team, FastAPI and Next.js.",
+};
+
+const note = (date: string, body: string, desktop = false) =>
+  panel(`Note / ${date}`, [
+    paragraph(date, "strong"),
+    paragraph(body),
+    ...(desktop
+      ? [box("Actions", { direction: "HORIZONTAL", gap: 12 }, [button("Edit", "Secondary"), button("Delete", "Danger")])]
+      : [fill(button("Edit", "Secondary")), fill(button("Delete", "Danger"))]),
+  ]);
+
+const newNote = (desktop = false) => [
+  paragraph("Notes", "heading"),
+  field("New note", " \n \n ", "What you talked about, and with whom."),
+  ...buttonGroup(["Add note"], "Primary", desktop),
+];
+
+const notes = (desktop = false) => [
+  ...newNote(desktop),
+  note(
+    "Fri 18 Dec 2026, 16:40",
+    "Call with the tech lead.\nThey liked the outbox example. Next step: system design, one hour.",
+    desktop,
+  ),
+  note(NOTE.date, NOTE.body, desktop),
+];
+
 const actions = (submit: string) =>
   column("Actions", 12, [button(submit), button("Cancel", "Secondary")]);
 
@@ -217,18 +247,25 @@ const MOBILE_SCREENS: Screen[] = [
   },
   {
     name: "3.1 Detail",
-    focusOrder: "Back → Posting → Change status → Edit → Delete → Schedule → Interviews",
-    build: () => [header(ACME.position, "Job Applications"), summary(ACME, true), ...interviews()],
+    focusOrder: "Back → Posting → Change status → Edit → Delete → Schedule → Interviews → New note → Add note → Notes",
+    build: () => [
+      header(ACME.position, "Job Applications"),
+      summary(ACME, true),
+      ...interviews(),
+      ...notes(),
+    ],
   },
   {
     name: "3.2 Detail / Closed",
-    focusOrder: "Back → Posting → Edit → Delete. A final status can't change.",
+    focusOrder: "Back → Posting → Edit → Delete → Notes. A final status can't change, but notes can still be added.",
     build: () => [
       header(CLOSED.position, "Job Applications"),
       summary(CLOSED, false),
       paragraph("Interviews", "heading"),
       paragraph("This Job Application is closed: interviews can't be scheduled.", "body", "muted"),
       interview("Fri 13 Nov 2026, 10:00", "Completed", []),
+      ...newNote(),
+      paragraph("No notes yet.", "body", "muted"),
     ],
   },
   {
@@ -255,7 +292,29 @@ const MOBILE_SCREENS: Screen[] = [
     focusOrder: "Initial focus on Keep it, the safe option.",
     build: () => [
       header("Delete this Job Application?"),
-      paragraph("Its interviews are deleted too. This can't be undone."),
+      paragraph("Its interviews and notes are deleted too. This can't be undone."),
+      column("Actions", 12, [button("Keep it", "Secondary"), button("Delete", "Danger")]),
+    ],
+  },
+  {
+    name: "3.5 Edit note",
+    focusOrder: "In the same card. Focus starts on the text. Cancel returns it to Edit.",
+    build: () => [
+      paragraph("Notes", "heading"),
+      panel(`Note / ${NOTE.date}`, [
+        paragraph(NOTE.date, "strong"),
+        field("Edit note", NOTE.body),
+        fill(button("Save")),
+        fill(button("Cancel", "Secondary")),
+      ]),
+    ],
+  },
+  {
+    name: "3.6 Delete note",
+    focusOrder: "Initial focus on Keep it, the safe option. After deleting, it moves to “Note deleted.”",
+    build: () => [
+      header("Delete this note?"),
+      paragraph("This can't be undone."),
       column("Actions", 12, [button("Keep it", "Secondary"), button("Delete", "Danger")]),
     ],
   },
@@ -333,12 +392,15 @@ const DESKTOP_SCREENS: Screen[] = [
   {
     name: "D2 Detail",
     desktop: true,
-    focusOrder: "Same as mobile: summary column first, then interviews.",
+    focusOrder: "Same as mobile: summary column first, then interviews and notes.",
     build: () => [
       header(ACME.position, "Job Applications"),
       box("Columns", { direction: "HORIZONTAL", gap: GRID.gap, width: GRID.content }, [
         box("Summary column", { width: GRID.card }, [summary(ACME, true)]),
-        box("Interviews column", { width: GRID.content - GRID.card - GRID.gap, gap: 16 }, interviews(true)),
+        box("Interviews column", { width: GRID.content - GRID.card - GRID.gap, gap: 16 }, [
+          ...interviews(true),
+          ...notes(true),
+        ]),
       ]),
     ],
   },
