@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 
 import { tokenExpiry } from "./token";
 
-const COOKIE_NAME = "session";
+export const SESSION_COOKIE = "session";
 
 /**
  * Saves the API's JWT in a cookie that browser JavaScript can't read (`httpOnly`), so an
@@ -16,7 +16,7 @@ const COOKIE_NAME = "session";
  * Next.js can still change the response's cookies.
  */
 export async function startSession(token: string): Promise<void> {
-  (await cookies()).set(COOKIE_NAME, token, {
+  (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     // Sent on normal navigations to this site, not on cross-site POSTs (CSRF).
     sameSite: "lax",
@@ -28,9 +28,9 @@ export async function startSession(token: string): Promise<void> {
 }
 
 export async function readSessionToken(): Promise<string | undefined> {
-  return (await cookies()).get(COOKIE_NAME)?.value;
+  return (await cookies()).get(SESSION_COOKIE)?.value;
 }
 
 export async function endSession(): Promise<void> {
-  (await cookies()).delete(COOKIE_NAME);
+  (await cookies()).delete(SESSION_COOKIE);
 }

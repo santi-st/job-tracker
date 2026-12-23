@@ -30,7 +30,7 @@ The browser never talks to the API. Next.js does, from its server:
 2. The JWT goes into an **httpOnly** cookie (`features/auth/session.ts`): browser JavaScript can't read it, so an XSS can't steal it. It expires together with the token.
 3. Pages that need the User call `getCurrentUser()` (`features/auth/current-user.ts`), which sends the token to `GET /auth/me`. No cookie or a 401 → redirect to `/sign-in`; any other API failure → `app/error.tsx`, without signing the User out.
 
-The component that reads the session sits behind `<Suspense>` (with Cache Components that's required), so without a session the page shows "Loading…" for a moment before the redirect.
+The component that reads the session sits behind `<Suspense>` (with Cache Components that's required), so without a session the page would show "Loading…" for a moment before the redirect. `src/proxy.ts` avoids it: Next.js runs it before rendering anything under `/applications`, and it redirects to `/sign-in` when there is no session cookie. It's only a shortcut. It doesn't verify the token, so step 3 is still what protects the data, and what handles an expired or invalid one.
 
 ## Pages
 
