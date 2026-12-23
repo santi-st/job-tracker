@@ -2,20 +2,11 @@
 
 ## What this project is
 
-A learning and practice project, under continuous development (not a weekend hack). It started as preparation for job searches that ask for **FastAPI** and/or **Node.js** on the backend (for example Muttdata — Senior Python Fullstack Engineer role, asking for Node.js and/or Python with FastAPI or similar), but the goal goes beyond a single interview: it's about gaining real fluency in both stacks, with Docker as the foundation of the whole environment.
+A learning and practice project, under continuous development (not a weekend hack). It started as preparation for job searches that ask for **FastAPI** and/or **Node.js** on the backend, but the goal goes beyond a single interview: it's about gaining real fluency in both stacks, with Docker as the foundation of the whole environment.
 
-My real experience is Python/Django/DRF (strong). **FastAPI and Node.js are the two areas to strengthen**, so the project touches both on purpose.
+**FastAPI and Node.js are the two areas to practice**, so the project touches both on purpose.
 
 It's not for production, nor a polished portfolio in the sense of "impressing at a glance" — it's for having concrete examples of my own that I can explain solidly, and for the code itself to be honest about what I understand and what I'm still learning.
-
-## About me (context for you, Claude)
-
-- Santiago Miró, Senior Full Stack Developer, Buenos Aires, Argentina. 6+ years as a developer.
-- Strong stack: Python, Django, DRF, React, Next.js, TypeScript, PostgreSQL, GraphQL, Docker, GCP/GKE, Celery/Redis/RQ, TDD.
-- **FastAPI**: I've used it in specific cases, it's not my main tool. I know the concepts (Pydantic, async, dependency injection with `Depends`) but I want to really practice it, not just repeat the theory.
-- **Node.js**: no professional experience. We start from scratch here — explain the concepts as they come up (event loop, callbacks/promises/async-await, how an Express project is structured, `package.json`, etc.) as if it were my first time with the language. Don't assume I know the basics of the server-side JS/Node ecosystem (I do know client-side JS/TS, from React).
-- **Docker**: I already use it (GKE, Argo CD), so no need to explain the basics — but if something is specific to dockerizing a Node project or a multi-service environment, the detail is welcome.
-- I have time to dedicate to this seriously, it's not a race against the clock. Prioritize depth and me understanding what I write over speed.
 
 ## Language
 
@@ -105,7 +96,7 @@ notifier/src/
   index.ts      # Startup only
 ```
 
-No single `index.ts` with everything inside — that's exactly the spaghetti I want to avoid, and a typical mistake of someone new to Node (me).
+No single `index.ts` with everything inside — that's exactly the spaghetti I want to avoid, and a typical mistake when starting with Node.
 
 ### Frontend organization by responsibility — `frontend/` (Next.js)
 
