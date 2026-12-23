@@ -19,3 +19,7 @@ docker compose up --build
 - Domain glossary: [CONTEXT.md](CONTEXT.md)
 - Architecture decisions: [docs/adr/](docs/adr/)
 - FastAPI vs Django REST Framework, through this API: [api/docs/fastapi-vs-drf.md](api/docs/fastapi-vs-drf.md)
+
+## License
+
+[MIT](LICENSE)
