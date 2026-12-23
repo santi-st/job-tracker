@@ -29,6 +29,14 @@ describe("TextField", () => {
     expect(input).toBeRequired();
     expect(input).toHaveValue("ana@example.com");
   });
+
+  it("is a labelled textarea when it has rows", () => {
+    render(<TextField label="Note" name="body" rows={3} defaultValue={"One\nTwo"} />);
+
+    const field = screen.getByLabelText("Note");
+    expect(field.tagName).toBe("TEXTAREA");
+    expect(field).toHaveValue("One\nTwo");
+  });
 });
 
 describe("TextField with an error", () => {

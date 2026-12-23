@@ -1,7 +1,7 @@
 # Figma plugin: UI MVP
 
 Generates the Job Tracker wireframes in Figma: user flows, components with variants and color
-variables, and 19 screens (17 mobile at 390 px, 2 desktop at 1280 px), with focus order notes.
+variables, and 21 screens (19 mobile at 390 px, 2 desktop at 1280 px), with focus order notes.
 
 ## Build
 
@@ -31,5 +31,4 @@ It only runs in an empty file, so it never overwrites prototype links or manual 
 
 ## Known gaps
 
-- Notes have no screens: the API has no endpoints for them yet.
 - Only the list and the detail have a desktop version.
